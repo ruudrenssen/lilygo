@@ -136,6 +136,8 @@ bool TrueNasClient::login(char *err, size_t errLen) {
         o["mechanism"] = "API_KEY_PLAIN";
         o["username"] = user_;
         o["api_key"] = apiKey_;
+        // Skip the (large) user info in the reply; we only need response_type.
+        o["login_options"]["user_info"] = false;
     }, res, err, errLen);
     if (ok) {
         const char *rt = res["response_type"] | "";
