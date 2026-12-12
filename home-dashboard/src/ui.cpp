@@ -208,7 +208,7 @@ void drawAgenda(uint8_t *fb, const ScreenData &d) {
             if (lineCount > 0) {
                 char candidate[64];
                 snprintf(candidate, sizeof candidate, "%s, %s", lines[lineCount - 1], label);
-                if (textWidth(itemFont, candidate) <= kAgendaW - 16) {
+                if (textWidth(itemFont, candidate) <= kAgendaW) {
                     memcpy(lines[lineCount - 1], candidate, sizeof candidate);
                     continue;
                 }
@@ -216,15 +216,17 @@ void drawAgenda(uint8_t *fb, const ScreenData &d) {
             }
             snprintf(lines[lineCount++], sizeof lines[0], "%s", label);
         }
-        const int blockH = 40 + lineCount * 38 + 18;
-        if (y + blockH > kAgendaBottom) break;
+        // Days are separated by a thin line; the heading and its items stay together.
+        const int top = y + (i > 0 ? 20 : 0);
+        const int contentH = 30 + lineCount * 38 + 10;
+        if (top + contentH > kAgendaBottom) break;
+        if (i > 0) epd_fill_rect(kAgendaX, y, kAgendaW, 2, c8(kMid), fb);
 
         char heading[40];
         dayHeading(day.day, d.today, heading, sizeof heading);
-        text(fb, kBodyBold, kAgendaX, y + 30, heading);
-        epd_fill_rect(kAgendaX, y + 40, kAgendaW, 2, c8(isToday ? kBlack : kLight), fb);
-        for (int l = 0; l < lineCount; l++) text(fb, itemFont, kAgendaX + 16, y + 40 + 36 + l * 38, lines[l]);
-        y += blockH;
+        text(fb, kBodyBold, kAgendaX, top + 30, heading);
+        for (int l = 0; l < lineCount; l++) text(fb, itemFont, kAgendaX, top + 30 + 38 * (l + 1), lines[l]);
+        y = top + contentH + 14;
     }
 }
 
