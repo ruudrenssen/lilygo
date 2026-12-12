@@ -7,10 +7,7 @@
 #
 # Needs python3 with freetype-py (pip install freetype-py). Roboto (Apache 2.0):
 # https://github.com/googlefonts/roboto/releases (roboto-unhinted.zip).
-# The big digits use Roboto Condensed Black (OFL), made from the variable font
-# in google/fonts (ofl/robotocondensed) with fontTools:
-#   python3 -m fontTools.varLib.instancer 'RobotoCondensed[wght].ttf' wght=900 \
-#       -o <ttf-folder>/RobotoCondensed-Black.ttf
+# The big digits use RobotoCondensed-Bold.ttf from the same release.
 set -euo pipefail
 epd="$1"; ttf="$2"
 here="$(cd "$(dirname "$0")" && pwd)"; out="$here/../../src/fonts"
@@ -30,4 +27,4 @@ gen Text12b 12 Roboto-Bold.ttf "$text"
 gen Text16 16 Roboto-Regular.ttf "$text"
 gen Text16b 16 Roboto-Bold.ttf "$text"
 gen Text28 28 Roboto-Regular.ttf "$text"
-gen Digits84 84 RobotoCondensed-Black.ttf '[(32, 32), (45, 45), (48, 57), (0xB0, 0xB0)]'
+gen Digits84 84 RobotoCondensed-Bold.ttf '[(32, 32), (45, 45), (48, 57), (0xB0, 0xB0)]'
