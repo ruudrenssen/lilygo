@@ -286,4 +286,23 @@ void badgeText(Badge b, const char *wan1, const char *wan2, char *buf, size_t le
     }
 }
 
+// ---------------------------------------------------------------- freshness
+
+int64_t staleAfter(Source s) {
+    switch (s) {
+    case Source::Waste: return 2 * 86400;
+    case Source::Weather: return 2 * 3600;
+    case Source::Prices: return 30 * 60;
+    case Source::Wan: return 3 * 60;
+    }
+    return 0;
+}
+
+bool isStale(const Freshness &f, Source s, int64_t nowUtc) {
+    int64_t last = f.lastOkUtc[(int)s];
+    return last == 0 || nowUtc - last > staleAfter(s);
+}
+
+int32_t screenKey(Ymd today, int hour) { return daysFromCivil(today) * 2 + (hour >= 18 ? 1 : 0); }
+
 } // namespace home

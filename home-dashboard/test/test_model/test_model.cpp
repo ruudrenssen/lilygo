@@ -359,6 +359,28 @@ void test_wan_unreachable_and_bad_shape() {
     TEST_ASSERT_TRUE(badgeFor(w) == Badge::RouterUnreachable);
 }
 
+// ---------------------------------------------------------------- freshness
+
+void test_staleness() {
+    Freshness f;
+    const int64_t now = 1797000000LL;
+    TEST_ASSERT_TRUE(isStale(f, Source::Weather, now)); // never fetched
+    f.lastOkUtc[(int)Source::Weather] = now - (2 * 3600 + 60);
+    TEST_ASSERT_TRUE(isStale(f, Source::Weather, now));
+    f.lastOkUtc[(int)Source::Weather] = now - (3600 + 59 * 60);
+    TEST_ASSERT_FALSE(isStale(f, Source::Weather, now));
+    TEST_ASSERT_EQUAL_INT64(2 * 86400, staleAfter(Source::Waste));
+    TEST_ASSERT_EQUAL_INT64(30 * 60, staleAfter(Source::Prices));
+    TEST_ASSERT_EQUAL_INT64(3 * 60, staleAfter(Source::Wan));
+}
+
+void test_screen_key() {
+    Ymd d{2026, 12, 12};
+    TEST_ASSERT_EQUAL_INT32(screenKey(d, 10), screenKey(d, 17));
+    TEST_ASSERT_NOT_EQUAL(screenKey(d, 17), screenKey(d, 18));
+    TEST_ASSERT_NOT_EQUAL(screenKey(d, 23), screenKey({2026, 12, 13}, 0));
+}
+
 int main(int, char **) {
     UNITY_BEGIN();
     RUN_TEST(test_fixtures_load);
@@ -383,5 +405,7 @@ int main(int, char **) {
     RUN_TEST(test_wan_kpn_down);
     RUN_TEST(test_wan_main_down_and_both);
     RUN_TEST(test_wan_unreachable_and_bad_shape);
+    RUN_TEST(test_staleness);
+    RUN_TEST(test_screen_key);
     return UNITY_END();
 }

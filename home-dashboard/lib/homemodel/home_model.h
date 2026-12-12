@@ -126,4 +126,18 @@ Badge badgeFor(const WanStatus &);
 // "Router onbereikbaar".
 void badgeText(Badge, const char *wan1Name, const char *wan2Name, char *buf, size_t len);
 
+// ---------------------------------------------------------------- freshness
+
+enum class Source { Waste, Weather, Prices, Wan };
+constexpr size_t kSourceCount = 4;
+
+struct Freshness {
+    int64_t lastOkUtc[kSourceCount] = {0, 0, 0, 0}; // 0 = never
+};
+
+int64_t staleAfter(Source);   // seconds: 2 days, 2 h, 30 min, 3 min
+bool isStale(const Freshness &, Source, int64_t nowUtc);
+// Changes at midnight and at 18:00 (agenda switch): redraw when it changes.
+int32_t screenKey(Ymd today, int hour);
+
 } // namespace home
