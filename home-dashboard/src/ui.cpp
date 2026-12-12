@@ -189,12 +189,12 @@ void drawDate(uint8_t *fb, const ScreenData &d) {
     month = month ? month + 1 : "";
     int x = text(fb, kHuge, kRightX, kDateBaseline, day);
     x = text(fb, kLarge, x + 14, kDateBaseline, month);
-    epd_fill_rect(kRightX, kDateBaseline + 22, x - kRightX, 4, c8(kBlack), fb);
     char wd[16];
     snprintf(wd, sizeof wd, "%s", weekdayName(weekday(d.today)));
     for (char *c = wd; *c; c++)
         if (*c >= 'a' && *c <= 'z') *c = (char)(*c - 'a' + 'A');
-    text(fb, kBody, kRightX, kDateBaseline + 62, wd); // "ZATERDAG"
+    // Centred under "12 dec".
+    text(fb, kBody, kRightX + (x - kRightX - textWidth(kBody, wd)) / 2, kDateBaseline + 50, wd); // "ZATERDAG"
 }
 
 void drawWeather(uint8_t *fb, const ScreenData &d) {
