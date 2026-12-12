@@ -6,6 +6,7 @@
 
 #include "epd_driver.h"
 #include "fonts/digits72.h"
+#include "fonts/text9.h"
 #include "fonts/text12.h"
 #include "fonts/text12b.h"
 #include "fonts/text16.h"
@@ -22,6 +23,7 @@ using namespace home;
 constexpr uint8_t kBlack = 0, kDark = 5, kMid = 9, kLight = 12, kWhite = 15;
 inline uint8_t c8(uint8_t level4) { return (uint8_t)(level4 * 17); }
 
+const GFXfont *const kTiny = &Text9;
 const GFXfont *const kSmall = &Text12;
 const GFXfont *const kSmallBold = &Text12b;
 const GFXfont *const kBody = &Text16;
@@ -39,8 +41,8 @@ constexpr int kDividerX = 318;
 constexpr int kRightX = 346;
 constexpr int kBadgeY = 22, kBadgeH = 50;
 constexpr int kDateBaseline = 208;
-constexpr int kChartX = kRightX, kChartTop = 318, kChartBottom = 458, kChartW = 336;
-constexpr int kChartLabelBaseline = 294;
+constexpr int kChartX = kRightX, kChartTop = 340, kChartBottom = 460, kChartW = 336;
+constexpr int kChartLabelBaseline = 318;
 constexpr int kWeatherCx = 836, kWeatherCy = 132;
 constexpr int kTempBaseline = 398, kTempRight = EPD_WIDTH - kMargin;
 constexpr int kFooterBaseline = 526;
@@ -208,7 +210,7 @@ void drawAgenda(uint8_t *fb, const ScreenData &d) {
             if (lineCount > 0) {
                 char candidate[64];
                 snprintf(candidate, sizeof candidate, "%s, %s", lines[lineCount - 1], label);
-                if (textWidth(itemFont, candidate) <= kAgendaW - 16) {
+                if (textWidth(itemFont, candidate) <= kAgendaW) {
                     memcpy(lines[lineCount - 1], candidate, sizeof candidate);
                     continue;
                 }
@@ -216,15 +218,17 @@ void drawAgenda(uint8_t *fb, const ScreenData &d) {
             }
             snprintf(lines[lineCount++], sizeof lines[0], "%s", label);
         }
-        const int blockH = 40 + lineCount * 38 + 18;
-        if (y + blockH > kAgendaBottom) break;
+        // Days are separated by a thin line; the heading and its items stay together.
+        const int top = y + (i > 0 ? 20 : 0);
+        const int contentH = 30 + lineCount * 38 + 10;
+        if (top + contentH > kAgendaBottom) break;
+        if (i > 0) epd_fill_rect(kAgendaX, y, kAgendaW, 2, c8(kMid), fb);
 
         char heading[40];
         dayHeading(day.day, d.today, heading, sizeof heading);
-        text(fb, kBodyBold, kAgendaX, y + 30, heading);
-        epd_fill_rect(kAgendaX, y + 40, kAgendaW, 2, c8(isToday ? kBlack : kLight), fb);
-        for (int l = 0; l < lineCount; l++) text(fb, itemFont, kAgendaX + 16, y + 40 + 36 + l * 38, lines[l]);
-        y += blockH;
+        text(fb, kBodyBold, kAgendaX, top + 30, heading);
+        for (int l = 0; l < lineCount; l++) text(fb, itemFont, kAgendaX, top + 30 + 38 * (l + 1), lines[l]);
+        y = top + contentH + 14;
     }
 }
 
@@ -260,6 +264,11 @@ void drawDate(uint8_t *fb, const ScreenData &d) {
     int x = text(fb, kHuge, kRightX, kDateBaseline, day);
     x = text(fb, kLarge, x + 14, kDateBaseline, month);
     epd_fill_rect(kRightX, kDateBaseline + 22, x - kRightX, 4, c8(kBlack), fb);
+    char wd[16];
+    snprintf(wd, sizeof wd, "%s", weekdayName(weekday(d.today)));
+    for (char *c = wd; *c; c++)
+        if (*c >= 'a' && *c <= 'z') *c = (char)(*c - 'a' + 'A');
+    text(fb, kBody, kRightX, kDateBaseline + 62, wd); // "ZATERDAG"
 }
 
 void drawWeather(uint8_t *fb, const ScreenData &d) {
@@ -361,14 +370,14 @@ void drawFooter(uint8_t *fb, const ScreenData &d) {
         }
     }
     if (used < sizeof line) snprintf(line + used, sizeof line - used, "bijgewerkt %s", d.updated);
-    if (textWidth(kSmall, line) > EPD_WIDTH - kMargin - kRightX) {
+    if (textWidth(kTiny, line) > EPD_WIDTH - kMargin - kRightX) {
         // Too many problems to list: count them instead.
         int stale = 0;
         for (size_t s = 0; s < kSourceCount; s++) stale += isStale(d.fresh, (Source)s, d.nowUtc);
         snprintf(line, sizeof line, "%s%d bronnen niet actueel  \xC2\xB7  bijgewerkt %s",
                  d.wifiOk ? "" : "Geen WiFi  \xC2\xB7  ", stale, d.updated);
     }
-    textRight(fb, kSmall, EPD_WIDTH - kMargin, kFooterBaseline, line, kDark);
+    textRight(fb, kTiny, EPD_WIDTH - kMargin, kFooterBaseline, line, kDark);
 }
 
 } // namespace

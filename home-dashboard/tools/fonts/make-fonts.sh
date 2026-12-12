@@ -20,6 +20,7 @@ gen() { # name size ttf "intervals python list"
 }
 
 text='[(32, 126), (0xB0, 0xB0), (0xB7, 0xB7), (0x20AC, 0x20AC)]'
+gen Text9 9 Roboto-Regular.ttf "$text"
 gen Text12 12 Roboto-Regular.ttf "$text"
 gen Text12b 12 Roboto-Bold.ttf "$text"
 gen Text16 16 Roboto-Regular.ttf "$text"

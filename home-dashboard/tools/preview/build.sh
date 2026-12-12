@@ -11,7 +11,8 @@ epd="${1:-$root/.pio/libdeps/t5-s3/LilyGo-EPD47}"
 out="${2:-$here/out}"
 ajson="${ARDUINOJSON:-$root/.pio/libdeps/t5-s3/ArduinoJson/src}"
 mkdir -p "$out"
-cc -c -O1 -w -I"$here/shim" -I"$epd/src" "$epd/src/font.c" -o "$out/font.o"
+# font.c uses malloc without including stdlib.h, which newer compilers (macOS clang) reject.
+cc -c -O1 -w -include stdlib.h -I"$here/shim" -I"$epd/src" "$epd/src/font.c" -o "$out/font.o"
 cc -c -O1 -I"$here/shim" -I"$epd/src" "$here/shim/epd_host.c" -o "$out/epd_host.o"
 c++ -std=gnu++17 -O1 -Wall -I"$here/shim" -I"$epd/src" -I"$root/src" -I"$root/lib/homemodel" -I"$ajson" \
     "$here/preview.cpp" "$root/src/ui.cpp" "$root/lib/homemodel/home_model.cpp" \
