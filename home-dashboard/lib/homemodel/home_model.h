@@ -13,6 +13,10 @@ namespace home {
 
 struct Ymd {
     int y = 1970, m = 1, d = 1;
+    // Explicit constructors so {y, m, d} also works under the Arduino core's C++11
+    // (where default member initialisers make a struct a non-aggregate).
+    Ymd() = default;
+    Ymd(int year, int month, int day) : y(year), m(month), d(day) {}
 };
 
 int32_t daysFromCivil(Ymd);       // days since 1970-01-01
