@@ -7,6 +7,7 @@ bool httpGetJson(const char *url, const char *apiKey, JsonDocument &doc, const J
                  char *err, size_t errLen) {
     WiFiClientSecure client;
     client.setInsecure();
+    client.setHandshakeTimeout(10); // seconds; the default of 120 would stall the loop
     HTTPClient http;
     http.setConnectTimeout(8000);
     http.setTimeout(10000);

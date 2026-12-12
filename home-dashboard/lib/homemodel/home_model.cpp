@@ -154,6 +154,14 @@ bool parseRd4(JsonVariantConst doc, Agenda &into) {
     return true;
 }
 
+void carryOverYear(const Agenda &from, Agenda &into, int year) {
+    for (size_t i = 0; i < from.count && into.count < kMaxEvents; i++)
+        if (from.events[i].day.y == year) into.events[into.count++] = from.events[i];
+    std::stable_sort(into.events, into.events + into.count, [](const Event &a, const Event &b) {
+        return daysFromCivil(a.day) < daysFromCivil(b.day);
+    });
+}
+
 size_t selectDays(const Agenda &a, Ymd today, int hour, AgendaDay *out, size_t maxDays) {
     int32_t first = daysFromCivil(today) + (hour >= 18 ? 1 : 0);
     size_t n = 0;

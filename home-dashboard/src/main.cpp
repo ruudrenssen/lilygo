@@ -96,24 +96,40 @@ int64_t nextQuarter(int64_t utc) {
 
 // ------------------------------------------------------------ fetching
 
-bool ensureWiFi(uint32_t timeoutMs) {
-    if (WiFi.isConnected()) return true;
-    Serial.printf("[wifi] connecting to %s\n", WIFI_SSID);
-    WiFi.mode(WIFI_STA);
-    WiFi.setAutoReconnect(true);
-    WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
-    uint32_t start = millis();
-    while (!WiFi.isConnected() && millis() - start < timeoutMs) delay(200);
+// Non-blocking WiFi: starts the connection once and lets the core reconnect.
+// If it stays down, it gives the connection a fresh start every minute.
+uint32_t nextWifiKickMs = 0;
+bool wifiStarted = false, clockStarted = false;
+
+bool wifiReady() {
     if (WiFi.isConnected()) {
-        Serial.printf("[wifi] connected, IP %s, RSSI %d\n", WiFi.localIP().toString().c_str(), WiFi.RSSI());
-        configTzTime(TIMEZONE, NTP_SERVER);
-    } else {
-        Serial.println("[wifi] connect failed");
+        if (!clockStarted) {
+            Serial.printf("[wifi] connected, IP %s, RSSI %d\n", WiFi.localIP().toString().c_str(), WiFi.RSSI());
+            configTzTime(TIMEZONE, NTP_SERVER);
+            clockStarted = true;
+        }
+        return true;
     }
-    return WiFi.isConnected();
+    if (!wifiStarted) {
+        Serial.printf("[wifi] connecting to %s\n", WIFI_SSID);
+        WiFi.mode(WIFI_STA);
+        WiFi.setAutoReconnect(true);
+        WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+        wifiStarted = true;
+        nextWifiKickMs = millis() + 60000;
+    } else if ((int32_t)(millis() - nextWifiKickMs) >= 0) {
+        Serial.println("[wifi] still not connected, retrying");
+        WiFi.disconnect();
+        WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+        nextWifiKickMs = millis() + 60000;
+    }
+    return false;
 }
 
-bool fetchWaste(const LocalNow &n) {
+// Returns true when this year's calendar was fetched. `complete` is false when
+// next year's part failed (then the pickups already known for it are kept).
+bool fetchWaste(const LocalNow &n, bool &complete) {
+    complete = true;
     char postcode[16];
     snprintf(postcode, sizeof postcode, "%s", RD4_POSTCODE);
     for (char *p = postcode; *p; p++)
@@ -136,14 +152,16 @@ bool fetchWaste(const LocalNow &n) {
                  postcode, RD4_HOUSE_NUMBER, RD4_HOUSE_EXT, n.today.y + i);
         JsonDocument doc;
         char err[64];
-        if (!httpGetJson(url, nullptr, doc, &filter, err, sizeof err)) {
-            Serial.printf("[afval] %d failed: %s\n", n.today.y + i, err);
-            if (i == 0) return false;
-            continue; // next year's calendar may simply not be published yet
-        }
-        if (!parseRd4(doc.as<JsonVariantConst>(), *next)) {
+        bool ok = httpGetJson(url, nullptr, doc, &filter, err, sizeof err);
+        if (!ok) Serial.printf("[afval] %d failed: %s\n", n.today.y + i, err);
+        else if (!(ok = parseRd4(doc.as<JsonVariantConst>(), *next)))
             Serial.printf("[afval] %d: no calendar in response\n", n.today.y + i);
+        if (!ok) {
             if (i == 0) return false;
+            // Next year's calendar may not be published yet, or this was a hiccup:
+            // keep what we already knew about it, and try again later.
+            carryOverYear(*agenda, *next, n.today.y + i);
+            complete = false;
         }
     }
     agenda = next;
@@ -207,8 +225,9 @@ bool fetchWan() {
               parseWanHealth(doc.as<JsonVariantConst>(), w);
     if (!ok) {
         if (!err[0]) snprintf(err, sizeof err, "no wan data in response");
-        // One missed poll is not worth a screen flash; two in a row is.
-        if (++wanFailures >= 2) wan.reachable = false;
+        // One missed poll is not worth a screen flash; two in a row is. A drop of
+        // the board's own WiFi says nothing about the router, so it doesn't count.
+        if (WiFi.isConnected() && ++wanFailures >= 2) wan.reachable = false;
         Serial.printf("[router] failed (%d in a row): %s\n", wanFailures, err);
         return false;
     }
@@ -322,7 +341,7 @@ void loop() {
     pollInput();
     delay(20);
 
-    if (!ensureWiFi(20000)) {
+    if (!wifiReady()) {
         if (homeShown && timeValid()) {
             // Keep the regular redraw going, so the footer says WiFi is gone.
             LocalNow n = localNow();
@@ -330,21 +349,21 @@ void loop() {
                 nextPricesUtc = nextQuarter(n.utc);
                 redraw(n);
             }
-        } else if (!messageShown) {
+        } else if (!homeShown && !messageShown && millis() > 30000) {
             char detail[96];
             snprintf(detail, sizeof detail, "WiFi \"%s\" niet bereikbaar", WIFI_SSID);
             showMessage("Geen verbinding", detail);
             messageShown = true;
         }
-        delay(5000);
         return;
     }
     if (!timeValid()) {
-        struct tm t;
-        if (!getLocalTime(&t, 5000)) {
+        static uint32_t nextLogMs = 0;
+        if ((int32_t)(millis() - nextLogMs) >= 0) {
             Serial.println("[time] waiting for NTP");
-            return;
+            nextLogMs = millis() + 5000;
         }
+        return;
     }
 
     LocalNow n = localNow();
@@ -362,9 +381,10 @@ void loop() {
         if (badgeFor(wan) != shownBadge) draw = true;
     }
     if (n.utc >= nextWasteUtc) {
-        bool ok = fetchWaste(n);
+        bool complete = false;
+        bool ok = fetchWaste(n, complete);
         if (ok) fresh.lastOkUtc[(int)Source::Waste] = n.utc;
-        nextWasteUtc = ok ? next3am(n) : n.utc + kRetrySeconds;
+        nextWasteUtc = ok && complete ? next3am(n) : n.utc + kRetrySeconds;
         draw = draw || ok;
     }
     if (n.utc >= nextWeatherUtc) {

@@ -62,6 +62,10 @@ struct AgendaDay {
     size_t itemCount = 0;
 };
 
+// Copies the events of `year` from `from` into `into` (kept sorted). Used when
+// next year's calendar could not be fetched, so already known pickups stay.
+void carryOverYear(const Agenda &from, Agenda &into, int year);
+
 // The next days with events, starting today (or tomorrow from 18:00 on).
 size_t selectDays(const Agenda &, Ymd today, int hour, AgendaDay *out, size_t maxDays);
 

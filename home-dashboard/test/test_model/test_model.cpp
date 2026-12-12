@@ -200,6 +200,21 @@ void test_select_days_year_rollover() {
     TEST_ASSERT_EQUAL_INT(2027, days[0].day.y);
 }
 
+void test_carry_over_year() {
+    static Agenda old, next;
+    old.clear();
+    next.clear();
+    addEvent(old, {2026, 12, 29}, "GFT");
+    addEvent(old, {2027, 1, 2}, "Restafval");
+    addEvent(old, {2027, 1, 5}, "PMD");
+    addEvent(next, {2026, 12, 30}, "Papier"); // freshly fetched this year
+    carryOverYear(old, next, 2027);
+    TEST_ASSERT_EQUAL_size_t(3, next.count);
+    TEST_ASSERT_EQUAL_INT(30, next.events[0].day.d);
+    TEST_ASSERT_EQUAL_INT(2027, next.events[1].day.y);
+    TEST_ASSERT_EQUAL_STRING("PMD", next.events[2].label);
+}
+
 // ---------------------------------------------------------------- prices
 
 void test_parse_prices_fixture() {
@@ -394,6 +409,7 @@ int main(int, char **) {
     RUN_TEST(test_parse_rd4_failure);
     RUN_TEST(test_select_days);
     RUN_TEST(test_select_days_year_rollover);
+    RUN_TEST(test_carry_over_year);
     RUN_TEST(test_parse_prices_fixture);
     RUN_TEST(test_prices_with_null);
     RUN_TEST(test_prices_empty);
