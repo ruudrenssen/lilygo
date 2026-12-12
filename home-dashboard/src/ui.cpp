@@ -6,6 +6,7 @@
 
 #include "epd_driver.h"
 #include "fonts/digits72.h"
+#include "fonts/text9.h"
 #include "fonts/text12.h"
 #include "fonts/text12b.h"
 #include "fonts/text16.h"
@@ -22,6 +23,7 @@ using namespace home;
 constexpr uint8_t kBlack = 0, kDark = 5, kMid = 9, kLight = 12, kWhite = 15;
 inline uint8_t c8(uint8_t level4) { return (uint8_t)(level4 * 17); }
 
+const GFXfont *const kTiny = &Text9;
 const GFXfont *const kSmall = &Text12;
 const GFXfont *const kSmallBold = &Text12b;
 const GFXfont *const kBody = &Text16;
@@ -39,8 +41,8 @@ constexpr int kDividerX = 318;
 constexpr int kRightX = 346;
 constexpr int kBadgeY = 22, kBadgeH = 50;
 constexpr int kDateBaseline = 208;
-constexpr int kChartX = kRightX, kChartTop = 318, kChartBottom = 458, kChartW = 336;
-constexpr int kChartLabelBaseline = 294;
+constexpr int kChartX = kRightX, kChartTop = 340, kChartBottom = 460, kChartW = 336;
+constexpr int kChartLabelBaseline = 318;
 constexpr int kWeatherCx = 836, kWeatherCy = 132;
 constexpr int kTempBaseline = 398, kTempRight = EPD_WIDTH - kMargin;
 constexpr int kFooterBaseline = 526;
@@ -262,6 +264,11 @@ void drawDate(uint8_t *fb, const ScreenData &d) {
     int x = text(fb, kHuge, kRightX, kDateBaseline, day);
     x = text(fb, kLarge, x + 14, kDateBaseline, month);
     epd_fill_rect(kRightX, kDateBaseline + 22, x - kRightX, 4, c8(kBlack), fb);
+    char wd[16];
+    snprintf(wd, sizeof wd, "%s", weekdayName(weekday(d.today)));
+    for (char *c = wd; *c; c++)
+        if (*c >= 'a' && *c <= 'z') *c = (char)(*c - 'a' + 'A');
+    text(fb, kBody, kRightX, kDateBaseline + 62, wd); // "ZATERDAG"
 }
 
 void drawWeather(uint8_t *fb, const ScreenData &d) {
@@ -363,14 +370,14 @@ void drawFooter(uint8_t *fb, const ScreenData &d) {
         }
     }
     if (used < sizeof line) snprintf(line + used, sizeof line - used, "bijgewerkt %s", d.updated);
-    if (textWidth(kSmall, line) > EPD_WIDTH - kMargin - kRightX) {
+    if (textWidth(kTiny, line) > EPD_WIDTH - kMargin - kRightX) {
         // Too many problems to list: count them instead.
         int stale = 0;
         for (size_t s = 0; s < kSourceCount; s++) stale += isStale(d.fresh, (Source)s, d.nowUtc);
         snprintf(line, sizeof line, "%s%d bronnen niet actueel  \xC2\xB7  bijgewerkt %s",
                  d.wifiOk ? "" : "Geen WiFi  \xC2\xB7  ", stale, d.updated);
     }
-    textRight(fb, kSmall, EPD_WIDTH - kMargin, kFooterBaseline, line, kDark);
+    textRight(fb, kTiny, EPD_WIDTH - kMargin, kFooterBaseline, line, kDark);
 }
 
 } // namespace
