@@ -75,6 +75,10 @@ tools/preview/build.sh      # render the screen in several situations to tools/p
 The preview needs a C/C++ compiler and zlib, and takes LilyGo-EPD47 and
 ArduinoJson from `.pio/libdeps` after one `pio run`. `tools/fonts/make-fonts.sh`
 regenerates the fonts in `src/fonts/` (Roboto, Apache 2.0) if you want other sizes.
+The weather icons are [Lucide](https://lucide.dev) line icons (ISC license),
+pre-rendered into `src/weather_icons.h` by `node tools/icons/render.js out` and
+`python3 tools/icons/to_header.py out src/weather_icons.h` (needs Playwright and Pillow).
+The icon follows today's forecast (Open-Meteo's daily weather code), not the current sky.
 
 ## Data sources
 

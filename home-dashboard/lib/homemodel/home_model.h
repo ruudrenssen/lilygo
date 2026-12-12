@@ -98,7 +98,7 @@ bool priceMax(const PriceSeries &, float &max, size_t &idx);
 
 // ---------------------------------------------------------------- weather
 
-enum class WeatherIcon { Zon, HalfBewolkt, Bewolkt, Mist, Regen, Sneeuw, Onweer, Onbekend };
+enum class WeatherIcon { Zon, HalfBewolkt, Bewolkt, Mist, Motregen, Regen, Sneeuw, Onweer, Onbekend };
 
 WeatherIcon iconForWmo(int code);
 

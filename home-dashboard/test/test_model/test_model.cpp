@@ -308,7 +308,8 @@ void test_wmo_icons() {
     TEST_ASSERT_TRUE(iconForWmo(3) == WeatherIcon::Bewolkt);
     TEST_ASSERT_TRUE(iconForWmo(45) == WeatherIcon::Mist);
     TEST_ASSERT_TRUE(iconForWmo(48) == WeatherIcon::Mist);
-    for (int c : {51, 55, 61, 67, 80, 82}) TEST_ASSERT_TRUE(iconForWmo(c) == WeatherIcon::Regen);
+    for (int c : {51, 53, 55, 56, 57}) TEST_ASSERT_TRUE(iconForWmo(c) == WeatherIcon::Motregen);
+    for (int c : {61, 67, 80, 82}) TEST_ASSERT_TRUE(iconForWmo(c) == WeatherIcon::Regen);
     for (int c : {71, 77, 85, 86}) TEST_ASSERT_TRUE(iconForWmo(c) == WeatherIcon::Sneeuw);
     for (int c : {95, 96, 99}) TEST_ASSERT_TRUE(iconForWmo(c) == WeatherIcon::Onweer);
     TEST_ASSERT_TRUE(iconForWmo(42) == WeatherIcon::Onbekend);
