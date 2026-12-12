@@ -197,21 +197,28 @@ void drawDate(uint8_t *fb, const ScreenData &d) {
     text(fb, kBody, kRightX + (x - kRightX - textWidth(kBody, wd)) / 2, kDateBaseline + 44, wd); // "ZATERDAG"
 }
 
+// Centred on the weather icon, but never past the right margin.
+void textUnderIcon(uint8_t *fb, const GFXfont *f, int y, const char *s, uint8_t fg = kBlack) {
+    int w = textWidth(f, s), x = kWeatherCx - w / 2;
+    if (x + w > kTempRight) x = kTempRight - w;
+    text(fb, f, x, y, s, fg);
+}
+
 void drawWeather(uint8_t *fb, const ScreenData &d) {
     const Weather *w = d.weather;
     if (!w || !w->valid) {
         weatherIcon(fb, WeatherIcon::Onbekend, kWeatherCx, kWeatherCy);
-        textRight(fb, kBody, kTempRight, kTempBaseline, "Geen weerdata", kDark);
+        textUnderIcon(fb, kBody, kTempBaseline, "Geen weerdata", kDark);
     } else {
         weatherIcon(fb, w->icon, kWeatherCx, kWeatherCy);
         char t[16];
         snprintf(t, sizeof t, "%d\xC2\xB0", (int)lroundf(w->now));
-        textRight(fb, kHuge, kTempRight, kTempBaseline, t);
+        textUnderIcon(fb, kHuge, kTempBaseline, t);
         char range[32];
         snprintf(range, sizeof range, "%d\xC2\xB0 / %d\xC2\xB0", (int)lroundf(w->min), (int)lroundf(w->max));
-        textRight(fb, kSmall, kTempRight, kTempBaseline + 34, range, kDark);
+        textUnderIcon(fb, kSmall, kTempBaseline + 34, range, kDark);
     }
-    textRight(fb, kBody, kTempRight, kTempBaseline + 72, d.place);
+    textUnderIcon(fb, kBody, kTempBaseline + 72, d.place);
 }
 
 void drawPrices(uint8_t *fb, const ScreenData &d) {
