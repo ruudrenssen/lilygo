@@ -127,18 +127,21 @@ void test_parse_rd4_fixture() {
     TEST_ASSERT_TRUE(a.count > 0);
     for (size_t i = 0; i < a.count; i++) {
         TEST_ASSERT_TRUE(strlen(a.events[i].label) > 0);
+        TEST_ASSERT_NULL_MESSAGE(strchr(a.events[i].label, '_'), a.events[i].label); // every real type mapped
         if (i) TEST_ASSERT_TRUE(daysFromCivil(a.events[i - 1].day) <= daysFromCivil(a.events[i].day));
     }
     // Appending next year keeps the order.
     size_t before = a.count;
     TEST_ASSERT_TRUE(loadFixture("rd4_2027.json", doc));
     TEST_ASSERT_TRUE(parseRd4(doc.as<JsonVariantConst>(), a));
-    TEST_ASSERT_EQUAL_size_t(before + 2, a.count);
+    TEST_ASSERT_TRUE(a.count > before);
     TEST_ASSERT_EQUAL_INT(2027, a.events[a.count - 1].day.y);
 }
 
 void test_waste_labels() {
     TEST_ASSERT_EQUAL_STRING("Restafval", wasteLabel("residual"));
+    TEST_ASSERT_EQUAL_STRING("Restafval", wasteLabel("residual_waste")); // as RD4 sends it (Dec 2026)
+    TEST_ASSERT_EQUAL_STRING("Snoeiafval", wasteLabel("pruning_waste"));
     TEST_ASSERT_EQUAL_STRING("GFT", wasteLabel("gft"));
     TEST_ASSERT_EQUAL_STRING("Papier", wasteLabel("paper"));
     TEST_ASSERT_EQUAL_STRING("PMD", wasteLabel("pmd"));

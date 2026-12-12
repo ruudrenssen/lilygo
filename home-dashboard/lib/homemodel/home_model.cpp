@@ -122,8 +122,10 @@ bool parseIsoUtc(const char *s, int64_t &epochUtc) {
 
 const char *wasteLabel(const char *t) {
     static const struct { const char *type, *label; } kLabels[] = {
-        {"residual", "Restafval"}, {"gft", "GFT"},           {"paper", "Papier"},
-        {"pmd", "PMD"},            {"pruning", "Snoeiafval"}, {"best_bag", "BEST-tas"},
+        {"residual_waste", "Restafval"}, {"residual", "Restafval"},
+        {"pruning_waste", "Snoeiafval"}, {"pruning", "Snoeiafval"},
+        {"gft", "GFT"},                  {"paper", "Papier"},
+        {"pmd", "PMD"},                  {"best_bag", "BEST-tas"},
         {"christmas_trees", "Kerstbomen"},
     };
     if (!t) return "";
