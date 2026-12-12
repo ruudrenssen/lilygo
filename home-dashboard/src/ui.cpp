@@ -5,7 +5,7 @@
 #include <string.h>
 
 #include "epd_driver.h"
-#include "fonts/digits72.h"
+#include "fonts/digits84.h"
 #include "fonts/text9.h"
 #include "fonts/text12.h"
 #include "fonts/text12b.h"
@@ -30,7 +30,7 @@ const GFXfont *const kSmallBold = &Text12b;
 const GFXfont *const kBody = &Text16;
 const GFXfont *const kBodyBold = &Text16b;
 const GFXfont *const kLarge = &Text28;
-const GFXfont *const kHuge = &Digits72; // digits, '-', ' ' and the degree sign only
+const GFXfont *const kHuge = &Digits84; // digits, '-', ' ' and the degree sign only
 
 constexpr int kMargin = 28;
 
@@ -40,8 +40,8 @@ constexpr int kDividerX = 318;
 
 // Right side.
 constexpr int kRightX = 346;
-constexpr int kBadgeY = 236, kBadgeH = 46; // between the date and the price chart
-constexpr int kDateBaseline = 177; // digits' top lines up with the first agenda heading
+constexpr int kBadgeY = 16, kBadgeH = 46;  // top of the right column, above the date
+constexpr int kDateBaseline = 195; // digits' top lines up with the first agenda heading
 constexpr int kChartX = kRightX, kChartTop = 340, kChartBottom = 460, kChartW = 336;
 constexpr int kChartLabelBaseline = 318;
 constexpr int kWeatherCx = 836, kWeatherCy = 132;
