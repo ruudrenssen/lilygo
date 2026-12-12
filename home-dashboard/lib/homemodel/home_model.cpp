@@ -1,8 +1,120 @@
 #include "home_model.h"
 
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 
 namespace home {
+
+namespace {
+const char *const kWeekdays[] = {"Maandag", "Dinsdag", "Woensdag", "Donderdag",
+                                 "Vrijdag", "Zaterdag", "Zondag"};
+const char *const kMonths[] = {"jan", "feb", "mrt", "apr", "mei", "jun",
+                               "jul", "aug", "sep", "okt", "nov", "dec"};
+
+bool digits(const char *s, int n, int &out) {
+    out = 0;
+    for (int i = 0; i < n; i++) {
+        if (s[i] < '0' || s[i] > '9') return false;
+        out = out * 10 + (s[i] - '0');
+    }
+    return true;
+}
+} // namespace
+
+// Howard Hinnant's days_from_civil / civil_from_days.
+int32_t daysFromCivil(Ymd v) {
+    int y = v.y - (v.m <= 2);
+    int era = (y >= 0 ? y : y - 399) / 400;
+    unsigned yoe = (unsigned)(y - era * 400);
+    unsigned doy = (153 * (v.m + (v.m > 2 ? -3 : 9)) + 2) / 5 + v.d - 1;
+    unsigned doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    return era * 146097 + (int32_t)doe - 719468;
+}
+
+Ymd civilFromDays(int32_t z) {
+    z += 719468;
+    int32_t era = (z >= 0 ? z : z - 146096) / 146097;
+    unsigned doe = (unsigned)(z - era * 146097);
+    unsigned yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    int y = (int)yoe + era * 400;
+    unsigned doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    unsigned mp = (5 * doy + 2) / 153;
+    Ymd r;
+    r.d = (int)(doy - (153 * mp + 2) / 5 + 1);
+    r.m = (int)(mp < 10 ? mp + 3 : mp - 9);
+    r.y = y + (r.m <= 2);
+    return r;
+}
+
+int weekday(Ymd v) {
+    // 1970-01-01 was a Thursday (3 when Monday = 0).
+    int32_t w = (daysFromCivil(v) + 3) % 7;
+    return w < 0 ? w + 7 : (int)w;
+}
+
+const char *weekdayName(int wd) { return (wd >= 0 && wd < 7) ? kWeekdays[wd] : "?"; }
+
+bool parseYmd(const char *s, Ymd &out) {
+    if (!s || strlen(s) < 10 || s[4] != '-' || s[7] != '-') return false;
+    Ymd r;
+    if (!digits(s, 4, r.y) || !digits(s + 5, 2, r.m) || !digits(s + 8, 2, r.d)) return false;
+    if (r.m < 1 || r.m > 12 || r.d < 1 || r.d > 31) return false;
+    out = r;
+    return true;
+}
+
+void shortDate(Ymd v, char *buf, size_t len) {
+    snprintf(buf, len, "%d %s", v.d, (v.m >= 1 && v.m <= 12) ? kMonths[v.m - 1] : "?");
+}
+
+void dayHeading(Ymd day, Ymd today, char *buf, size_t len) {
+    int32_t ahead = daysFromCivil(day) - daysFromCivil(today);
+    if (ahead == 0) snprintf(buf, len, "Vandaag");
+    else if (ahead == 1) snprintf(buf, len, "Morgen");
+    else if (ahead >= 2 && ahead <= 6) snprintf(buf, len, "%s", weekdayName(weekday(day)));
+    else {
+        char date[16];
+        shortDate(day, date, sizeof date);
+        snprintf(buf, len, "%s %s", weekdayName(weekday(day)), date);
+    }
+}
+
+void formatEuro(float euro, char *buf, size_t len) {
+    long cents = lroundf(euro * 100.0f);
+    const char *sign = cents < 0 ? "-" : "";
+    if (cents < 0) cents = -cents;
+    snprintf(buf, len, "%s\xE2\x82\xAC %ld,%02ld", sign, cents / 100, cents % 100);
+}
+
+bool parseIsoUtc(const char *s, int64_t &epochUtc) {
+    if (!s) return false;
+    Ymd day;
+    if (!parseYmd(s, day) || (s[10] != 'T' && s[10] != ' ')) return false;
+    int hh, mm, ss = 0;
+    const char *p = s + 11;
+    if (!digits(p, 2, hh) || p[2] != ':' || !digits(p + 3, 2, mm)) return false;
+    p += 5;
+    if (*p == ':') {
+        if (!digits(p + 1, 2, ss)) return false;
+        p += 3;
+        if (*p == '.') { // fractional seconds: skip
+            p++;
+            while (*p >= '0' && *p <= '9') p++;
+        }
+    }
+    int offset = 0;
+    if (*p == 'Z') {
+        offset = 0;
+    } else if (*p == '+' || *p == '-') {
+        int oh, om;
+        if (!digits(p + 1, 2, oh) || p[3] != ':' || !digits(p + 4, 2, om)) return false;
+        offset = (oh * 60 + om) * 60 * (*p == '-' ? -1 : 1);
+    } else {
+        return false; // no offset: ambiguous local time
+    }
+    epochUtc = (int64_t)daysFromCivil(day) * 86400 + hh * 3600 + mm * 60 + ss - offset;
+    return true;
+}
 
 } // namespace home
