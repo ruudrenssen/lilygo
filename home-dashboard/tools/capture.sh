@@ -3,6 +3,7 @@
 # parsers are tested against what the services actually send.
 #
 #   tools/capture.sh          capture everything (asks for the UniFi API key)
+#   tools/capture.sh public   only the sources that need no key (RD4, weather, prices)
 #   tools/capture.sh outage   only the UniFi health, saved as the "KPN down" case:
 #                             unplug KPN (WAN2), wait a minute, then run this.
 #
@@ -45,6 +46,11 @@ echo "wrote $out/weather.json"
 
 curl -sS --fail "https://www.dynamisch-tarief.nl/api/stroom/kwartierprijzen?uren=12" -o "$out/prices.json"
 echo "wrote $out/prices.json"
+
+if [[ "${1:-}" == "public" ]]; then
+    echo "Done (UniFi skipped)."
+    exit 0
+fi
 
 unifi unifi_health.json
 echo "Done. Now unplug KPN, wait a minute, and run: tools/capture.sh outage"
