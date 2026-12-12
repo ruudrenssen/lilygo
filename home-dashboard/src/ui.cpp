@@ -40,8 +40,8 @@ constexpr int kDividerX = 318;
 
 // Right side.
 constexpr int kRightX = 346;
-constexpr int kBadgeY = 22, kBadgeH = 50;
-constexpr int kDateBaseline = 208;
+constexpr int kBadgeY = 236, kBadgeH = 46; // between the date and the price chart
+constexpr int kDateBaseline = 177; // digits' top lines up with the first agenda heading
 constexpr int kChartX = kRightX, kChartTop = 340, kChartBottom = 460, kChartW = 336;
 constexpr int kChartLabelBaseline = 318;
 constexpr int kWeatherCx = 836, kWeatherCy = 132;
@@ -172,12 +172,12 @@ void drawBadge(uint8_t *fb, const ScreenData &d) {
         epd_fill_rect(kRightX, kBadgeY, w, kBadgeH, c8(kBlack), fb);
     }
     // Warning triangle with an exclamation mark.
-    const int tx = kRightX + 34, ty = kBadgeY + 9;
+    const int tx = kRightX + 34, ty = kBadgeY + 7;
     for (int row = 0; row < 32; row++)
         epd_draw_hline(tx - row * 5 / 8, ty + row, row * 5 / 4 + 1, c8(fg), fb);
     epd_fill_rect(tx - 2, ty + 10, 5, 12, c8(bg), fb);
     epd_fill_rect(tx - 2, ty + 25, 5, 4, c8(bg), fb);
-    text(fb, kBodyBold, kRightX + 66, kBadgeY + 36, msg, fg, bg);
+    text(fb, kBodyBold, kRightX + 66, kBadgeY + 34, msg, fg, bg);
 }
 
 void drawDate(uint8_t *fb, const ScreenData &d) {
@@ -194,7 +194,7 @@ void drawDate(uint8_t *fb, const ScreenData &d) {
     for (char *c = wd; *c; c++)
         if (*c >= 'a' && *c <= 'z') *c = (char)(*c - 'a' + 'A');
     // Centred under "12 dec".
-    text(fb, kBody, kRightX + (x - kRightX - textWidth(kBody, wd)) / 2, kDateBaseline + 50, wd); // "ZATERDAG"
+    text(fb, kBody, kRightX + (x - kRightX - textWidth(kBody, wd)) / 2, kDateBaseline + 44, wd); // "ZATERDAG"
 }
 
 void drawWeather(uint8_t *fb, const ScreenData &d) {
