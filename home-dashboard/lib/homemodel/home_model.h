@@ -1,0 +1,147 @@
+// Plain data model for the home dashboard, plus the code that fills it from
+// the JSON the data sources send. No Arduino or display code in here, so it
+// can be unit tested on the host (pio test -e native).
+#pragma once
+
+#include <ArduinoJson.h>
+#include <stddef.h>
+#include <stdint.h>
+
+namespace home {
+
+// ---------------------------------------------------------------- dates
+
+struct Ymd {
+    int y = 1970, m = 1, d = 1;
+};
+
+int32_t daysFromCivil(Ymd);       // days since 1970-01-01
+Ymd civilFromDays(int32_t days);
+int weekday(Ymd);                 // 0 = Maandag ... 6 = Zondag
+bool parseYmd(const char *s, Ymd &out); // "YYYY-MM-DD"
+inline bool sameDay(Ymd a, Ymd b) { return a.y == b.y && a.m == b.m && a.d == b.d; }
+
+// "Vandaag", "Morgen", the weekday for 2..6 days ahead, else "Woensdag 23 dec".
+void dayHeading(Ymd day, Ymd today, char *buf, size_t len);
+void shortDate(Ymd, char *buf, size_t len);  // "12 dec"
+const char *weekdayName(int wd);             // "Maandag"
+// "€ 0,25" (UTF-8), "-€ 0,03" for negative prices.
+void formatEuro(float euro, char *buf, size_t len);
+// "YYYY-MM-DDTHH:MM[:SS](+HH:MM|-HH:MM|Z)" to seconds since the epoch (UTC).
+bool parseIsoUtc(const char *s, int64_t &epochUtc);
+
+// ---------------------------------------------------------------- agenda
+
+enum class EventKind { Waste }; // birthdays later
+
+struct Event {
+    Ymd day;
+    EventKind kind = EventKind::Waste;
+    char label[24] = "";
+};
+
+constexpr size_t kMaxEvents = 320; // two years of RD4 pickups
+
+struct Agenda {
+    Event events[kMaxEvents];
+    size_t count = 0;
+    void clear() { count = 0; }
+};
+
+// Dutch name for an RD4 waste type; unknown types are returned as given.
+const char *wasteLabel(const char *rd4Type);
+// Appends the pickups from an RD4 waste-calendar response and keeps the agenda
+// sorted by day. Returns false if the response is not a successful calendar.
+bool parseRd4(JsonVariantConst doc, Agenda &into);
+
+constexpr size_t kMaxItemsPerDay = 4;
+
+struct AgendaDay {
+    Ymd day;
+    const Event *items[kMaxItemsPerDay] = {};
+    size_t itemCount = 0;
+};
+
+// Copies the events of `year` from `from` into `into` (kept sorted). Used when
+// next year's calendar could not be fetched, so already known pickups stay.
+void carryOverYear(const Agenda &from, Agenda &into, int year);
+
+// The next days with events, starting today (or tomorrow from 18:00 on).
+size_t selectDays(const Agenda &, Ymd today, int hour, AgendaDay *out, size_t maxDays);
+
+// ---------------------------------------------------------------- prices
+
+struct PricePoint {
+    int64_t fromUtc = 0, tillUtc = 0; // seconds since the epoch
+    float price = 0;                  // all-in EUR/kWh
+    bool valid = false;               // false when the source sent null
+};
+
+constexpr size_t kMaxPrices = 48; // 12 hours of quarters
+
+struct PriceSeries {
+    PricePoint points[kMaxPrices];
+    size_t count = 0;
+};
+
+// dynamisch-tarief.nl kwartierprijzen. Returns false only for a wrong shape;
+// an empty list is a valid (empty) series.
+bool parsePrices(JsonVariantConst doc, PriceSeries &out);
+// Index of the interval containing `nowUtc` (from <= now < till), or -1.
+int currentIndex(const PriceSeries &, int64_t nowUtc);
+// Highest valid price. False when there is none.
+bool priceMax(const PriceSeries &, float &max, size_t &idx);
+
+// ---------------------------------------------------------------- weather
+
+enum class WeatherIcon { Zon, HalfBewolkt, Bewolkt, Mist, Regen, Sneeuw, Onweer, Onbekend };
+
+WeatherIcon iconForWmo(int code);
+
+struct Weather {
+    bool valid = false;
+    float now = 0, min = 0, max = 0; // degrees C
+    WeatherIcon icon = WeatherIcon::Onbekend;
+};
+
+// Open-Meteo forecast: temperature from `current`, icon/min/max from daily[0].
+bool parseWeather(JsonVariantConst doc, Weather &out);
+
+// ---------------------------------------------------------------- internet
+
+enum class LineState { Up, Down, Unknown };
+
+struct WanStatus {
+    bool reachable = false; // the gateway answered with a usable health report
+    LineState wan1 = LineState::Unknown; // WAN  = main line (Odido)
+    LineState wan2 = LineState::Unknown; // WAN2 = backup line (KPN)
+};
+
+// UniFi stat/health. A line is Down when its uptime_stats entry is missing, its
+// alerting_monitors list is empty or missing, or any monitor's health is not
+// "good". Availability percentages (24 h averages) are ignored. Returns false
+// (and reachable = false) if there is no "wan" subsystem.
+bool parseWanHealth(JsonVariantConst doc, WanStatus &out);
+
+enum class Badge { None, BackupDown, MainDown, BothDown, RouterUnreachable };
+
+Badge badgeFor(const WanStatus &);
+// "" for None, "KPN offline", "Odido offline, via KPN", "Geen internet",
+// "Router onbereikbaar".
+void badgeText(Badge, const char *wan1Name, const char *wan2Name, char *buf, size_t len);
+
+// ---------------------------------------------------------------- freshness
+
+enum class Source { Waste, Weather, Prices, Wan };
+constexpr size_t kSourceCount = 4;
+
+struct Freshness {
+    int64_t lastOkUtc[kSourceCount] = {0, 0, 0, 0}; // 0 = never
+};
+
+int64_t staleAfter(Source);   // seconds: 2 days, 2 h, 30 min, 3 min
+bool isStale(const Freshness &, Source, int64_t nowUtc);
+// Changes at midnight and at 18:00 (agenda switch): redraw when it changes.
+int32_t screenKey(Ymd today, int hour);
+
+} // namespace home
