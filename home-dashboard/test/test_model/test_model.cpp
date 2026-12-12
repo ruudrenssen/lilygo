@@ -268,6 +268,34 @@ void test_prices_dst_night() {
     TEST_ASSERT_EQUAL_INT(1, currentIndex(p, t));
 }
 
+// ---------------------------------------------------------------- weather
+
+void test_parse_weather_fixture() {
+    JsonDocument doc;
+    TEST_ASSERT_TRUE(loadFixture("weather.json", doc));
+    Weather w;
+    TEST_ASSERT_TRUE(parseWeather(doc.as<JsonVariantConst>(), w));
+    TEST_ASSERT_TRUE(w.valid);
+    TEST_ASSERT_TRUE(w.min <= w.max);
+    auto bad = parse(R"({"error":true,"reason":"x"})");
+    Weather w2;
+    TEST_ASSERT_FALSE(parseWeather(bad.as<JsonVariantConst>(), w2));
+    TEST_ASSERT_FALSE(w2.valid);
+}
+
+void test_wmo_icons() {
+    TEST_ASSERT_TRUE(iconForWmo(0) == WeatherIcon::Zon);
+    TEST_ASSERT_TRUE(iconForWmo(1) == WeatherIcon::HalfBewolkt);
+    TEST_ASSERT_TRUE(iconForWmo(2) == WeatherIcon::HalfBewolkt);
+    TEST_ASSERT_TRUE(iconForWmo(3) == WeatherIcon::Bewolkt);
+    TEST_ASSERT_TRUE(iconForWmo(45) == WeatherIcon::Mist);
+    TEST_ASSERT_TRUE(iconForWmo(48) == WeatherIcon::Mist);
+    for (int c : {51, 55, 61, 67, 80, 82}) TEST_ASSERT_TRUE(iconForWmo(c) == WeatherIcon::Regen);
+    for (int c : {71, 77, 85, 86}) TEST_ASSERT_TRUE(iconForWmo(c) == WeatherIcon::Sneeuw);
+    for (int c : {95, 96, 99}) TEST_ASSERT_TRUE(iconForWmo(c) == WeatherIcon::Onweer);
+    TEST_ASSERT_TRUE(iconForWmo(42) == WeatherIcon::Onbekend);
+}
+
 int main(int, char **) {
     UNITY_BEGIN();
     RUN_TEST(test_fixtures_load);
@@ -286,5 +314,7 @@ int main(int, char **) {
     RUN_TEST(test_prices_empty);
     RUN_TEST(test_prices_hourly_fallback);
     RUN_TEST(test_prices_dst_night);
+    RUN_TEST(test_parse_weather_fixture);
+    RUN_TEST(test_wmo_icons);
     return UNITY_END();
 }

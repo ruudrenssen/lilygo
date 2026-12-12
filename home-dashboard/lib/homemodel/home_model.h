@@ -88,4 +88,19 @@ int currentIndex(const PriceSeries &, int64_t nowUtc);
 // Highest valid price. False when there is none.
 bool priceMax(const PriceSeries &, float &max, size_t &idx);
 
+// ---------------------------------------------------------------- weather
+
+enum class WeatherIcon { Zon, HalfBewolkt, Bewolkt, Mist, Regen, Sneeuw, Onweer, Onbekend };
+
+WeatherIcon iconForWmo(int code);
+
+struct Weather {
+    bool valid = false;
+    float now = 0, min = 0, max = 0; // degrees C
+    WeatherIcon icon = WeatherIcon::Onbekend;
+};
+
+// Open-Meteo forecast: temperature from `current`, icon/min/max from daily[0].
+bool parseWeather(JsonVariantConst doc, Weather &out);
+
 } // namespace home

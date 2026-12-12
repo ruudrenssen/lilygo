@@ -209,4 +209,32 @@ bool priceMax(const PriceSeries &p, float &max, size_t &idx) {
     return found;
 }
 
+// ---------------------------------------------------------------- weather
+
+WeatherIcon iconForWmo(int c) {
+    if (c == 0) return WeatherIcon::Zon;
+    if (c == 1 || c == 2) return WeatherIcon::HalfBewolkt;
+    if (c == 3) return WeatherIcon::Bewolkt;
+    if (c == 45 || c == 48) return WeatherIcon::Mist;
+    if ((c >= 51 && c <= 67) || (c >= 80 && c <= 82)) return WeatherIcon::Regen;
+    if ((c >= 71 && c <= 77) || c == 85 || c == 86) return WeatherIcon::Sneeuw;
+    if (c >= 95 && c <= 99) return WeatherIcon::Onweer;
+    return WeatherIcon::Onbekend;
+}
+
+bool parseWeather(JsonVariantConst doc, Weather &out) {
+    out.valid = false;
+    JsonVariantConst now = doc["current"]["temperature_2m"];
+    JsonVariantConst code = doc["daily"]["weather_code"][0];
+    JsonVariantConst lo = doc["daily"]["temperature_2m_min"][0];
+    JsonVariantConst hi = doc["daily"]["temperature_2m_max"][0];
+    if (!now.is<float>() || !code.is<int>() || !lo.is<float>() || !hi.is<float>()) return false;
+    out.now = now.as<float>();
+    out.min = lo.as<float>();
+    out.max = hi.as<float>();
+    out.icon = iconForWmo(code.as<int>());
+    out.valid = true;
+    return true;
+}
+
 } // namespace home
