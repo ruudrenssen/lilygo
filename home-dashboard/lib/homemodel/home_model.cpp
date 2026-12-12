@@ -237,4 +237,53 @@ bool parseWeather(JsonVariantConst doc, Weather &out) {
     return true;
 }
 
+// ---------------------------------------------------------------- internet
+
+namespace {
+LineState lineState(JsonVariantConst line) {
+    if (line.isNull()) return LineState::Down;
+    JsonArrayConst monitors = line["alerting_monitors"];
+    if (monitors.isNull() || monitors.size() == 0) return LineState::Down;
+    for (JsonObjectConst m : monitors) {
+        const char *health = m["health"];
+        if (!health || strcmp(health, "good") != 0) return LineState::Down;
+    }
+    return LineState::Up;
+}
+} // namespace
+
+bool parseWanHealth(JsonVariantConst doc, WanStatus &out) {
+    out = WanStatus();
+    for (JsonObjectConst sub : doc["data"].as<JsonArrayConst>()) {
+        const char *name = sub["subsystem"];
+        if (!name || strcmp(name, "wan") != 0) continue;
+        JsonVariantConst stats = sub["uptime_stats"];
+        out.wan1 = lineState(stats["WAN"]);
+        out.wan2 = lineState(stats["WAN2"]);
+        out.reachable = true;
+        return true;
+    }
+    return false;
+}
+
+Badge badgeFor(const WanStatus &w) {
+    if (!w.reachable) return Badge::RouterUnreachable;
+    bool mainDown = w.wan1 != LineState::Up;
+    bool backupDown = w.wan2 != LineState::Up;
+    if (mainDown && backupDown) return Badge::BothDown;
+    if (mainDown) return Badge::MainDown;
+    if (backupDown) return Badge::BackupDown;
+    return Badge::None;
+}
+
+void badgeText(Badge b, const char *wan1, const char *wan2, char *buf, size_t len) {
+    switch (b) {
+    case Badge::None: snprintf(buf, len, "%s", ""); break;
+    case Badge::BackupDown: snprintf(buf, len, "%s offline", wan2); break;
+    case Badge::MainDown: snprintf(buf, len, "%s offline, via %s", wan1, wan2); break;
+    case Badge::BothDown: snprintf(buf, len, "Geen internet"); break;
+    case Badge::RouterUnreachable: snprintf(buf, len, "Router onbereikbaar"); break;
+    }
+}
+
 } // namespace home

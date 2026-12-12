@@ -296,6 +296,69 @@ void test_wmo_icons() {
     TEST_ASSERT_TRUE(iconForWmo(42) == WeatherIcon::Onbekend);
 }
 
+// ---------------------------------------------------------------- internet
+
+static std::string badgeString(Badge b) {
+    char buf[48];
+    badgeText(b, "Odido", "KPN", buf, sizeof buf);
+    return buf;
+}
+
+void test_wan_both_up() {
+    JsonDocument doc;
+    TEST_ASSERT_TRUE(loadFixture("unifi_health.json", doc));
+    WanStatus w;
+    TEST_ASSERT_TRUE(parseWanHealth(doc.as<JsonVariantConst>(), w));
+    TEST_ASSERT_TRUE(w.reachable);
+    TEST_ASSERT_TRUE(w.wan1 == LineState::Up);
+    TEST_ASSERT_TRUE(w.wan2 == LineState::Up); // 33% availability is history, not now
+    TEST_ASSERT_TRUE(badgeFor(w) == Badge::None);
+    TEST_ASSERT_EQUAL_STRING("", badgeString(Badge::None).c_str());
+}
+
+void test_wan_kpn_down() {
+    JsonDocument doc;
+    TEST_ASSERT_TRUE(loadFixture("unifi_health_kpn_down.json", doc));
+    WanStatus w;
+    TEST_ASSERT_TRUE(parseWanHealth(doc.as<JsonVariantConst>(), w));
+    TEST_ASSERT_TRUE(w.wan1 == LineState::Up);
+    TEST_ASSERT_TRUE(w.wan2 == LineState::Down);
+    TEST_ASSERT_TRUE(badgeFor(w) == Badge::BackupDown);
+    TEST_ASSERT_EQUAL_STRING("KPN offline", badgeString(Badge::BackupDown).c_str());
+}
+
+void test_wan_main_down_and_both() {
+    auto doc = parse(R"({"data":[{"subsystem":"wan","uptime_stats":{
+        "WAN":{"alerting_monitors":[{"health":"good"},{"health":"bad"}]},
+        "WAN2":{"alerting_monitors":[{"health":"good"}]}}}]})");
+    WanStatus w;
+    TEST_ASSERT_TRUE(parseWanHealth(doc.as<JsonVariantConst>(), w));
+    TEST_ASSERT_TRUE(w.wan1 == LineState::Down);
+    TEST_ASSERT_TRUE(badgeFor(w) == Badge::MainDown);
+    TEST_ASSERT_EQUAL_STRING("Odido offline, via KPN", badgeString(Badge::MainDown).c_str());
+
+    auto both = parse(R"({"data":[{"subsystem":"wan","uptime_stats":{
+        "WAN":{"alerting_monitors":[{"health":"bad"}]}}}]})"); // WAN2 missing = down
+    TEST_ASSERT_TRUE(parseWanHealth(both.as<JsonVariantConst>(), w));
+    TEST_ASSERT_TRUE(w.wan2 == LineState::Down);
+    TEST_ASSERT_TRUE(badgeFor(w) == Badge::BothDown);
+    TEST_ASSERT_EQUAL_STRING("Geen internet", badgeString(Badge::BothDown).c_str());
+}
+
+void test_wan_unreachable_and_bad_shape() {
+    WanStatus w; // never fetched / gateway did not answer
+    w.reachable = false;
+    TEST_ASSERT_TRUE(badgeFor(w) == Badge::RouterUnreachable);
+    TEST_ASSERT_EQUAL_STRING("Router onbereikbaar", badgeString(Badge::RouterUnreachable).c_str());
+
+    auto doc = parse(R"({"data":[{"subsystem":"lan","status":"ok"}]})");
+    TEST_ASSERT_FALSE(parseWanHealth(doc.as<JsonVariantConst>(), w));
+    TEST_ASSERT_FALSE(w.reachable);
+    auto err = parse(R"({"meta":{"rc":"error","msg":"api.err.LoginRequired"},"data":[]})");
+    TEST_ASSERT_FALSE(parseWanHealth(err.as<JsonVariantConst>(), w));
+    TEST_ASSERT_TRUE(badgeFor(w) == Badge::RouterUnreachable);
+}
+
 int main(int, char **) {
     UNITY_BEGIN();
     RUN_TEST(test_fixtures_load);
@@ -316,5 +379,9 @@ int main(int, char **) {
     RUN_TEST(test_prices_dst_night);
     RUN_TEST(test_parse_weather_fixture);
     RUN_TEST(test_wmo_icons);
+    RUN_TEST(test_wan_both_up);
+    RUN_TEST(test_wan_kpn_down);
+    RUN_TEST(test_wan_main_down_and_both);
+    RUN_TEST(test_wan_unreachable_and_bad_shape);
     return UNITY_END();
 }

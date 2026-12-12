@@ -103,4 +103,27 @@ struct Weather {
 // Open-Meteo forecast: temperature from `current`, icon/min/max from daily[0].
 bool parseWeather(JsonVariantConst doc, Weather &out);
 
+// ---------------------------------------------------------------- internet
+
+enum class LineState { Up, Down, Unknown };
+
+struct WanStatus {
+    bool reachable = false; // the gateway answered with a usable health report
+    LineState wan1 = LineState::Unknown; // WAN  = main line (Odido)
+    LineState wan2 = LineState::Unknown; // WAN2 = backup line (KPN)
+};
+
+// UniFi stat/health. A line is Down when its uptime_stats entry is missing, its
+// alerting_monitors list is empty or missing, or any monitor's health is not
+// "good". Availability percentages (24 h averages) are ignored. Returns false
+// (and reachable = false) if there is no "wan" subsystem.
+bool parseWanHealth(JsonVariantConst doc, WanStatus &out);
+
+enum class Badge { None, BackupDown, MainDown, BothDown, RouterUnreachable };
+
+Badge badgeFor(const WanStatus &);
+// "" for None, "KPN offline", "Odido offline, via KPN", "Geen internet",
+// "Router onbereikbaar".
+void badgeText(Badge, const char *wan1Name, const char *wan2Name, char *buf, size_t len);
+
 } // namespace home
