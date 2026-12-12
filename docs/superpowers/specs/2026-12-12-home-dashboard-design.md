@@ -109,9 +109,9 @@ only required on websites; optional here.
 WAN = Odido (eth4.300, main, active), WAN2 = KPN (eth3, backup). Rule: a line is
 **down** when any of its `alerting_monitors` has `health != "good"`, or when its
 key is missing from `uptime_stats`. `availability` fields are ignored.
-**Not yet verified during a real outage**: UniFi might empty `alerting_monitors`
-instead of marking it bad. Treat an empty `alerting_monitors` as down too, and
-confirm the rule against a captured response with KPN unplugged (see Fixtures). The mapping
+Verified on 12 Dec 2026 with KPN unplugged: WAN2 keeps its `alerting_monitors`,
+which turn `bad`/`unknown` (availability 0, plus a `downtime` field), while the
+overall `wan` status stays "ok". An empty list is still treated as down. The mapping
 WAN→"Odido", WAN2→"KPN" lives in `config.h`. Poll every 60 s; redraw only when the
 up/down state of a line changes.
 

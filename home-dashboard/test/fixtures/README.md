@@ -10,8 +10,8 @@ replace them with real captures. Status:
 | `rd4_2026.json`, `rd4_2027.json` | real capture, 12 Dec 2026 |
 | `weather.json` | real capture, 12 Dec 2026 |
 | `prices.json` | real capture, 12 Dec 2026 |
-| `unifi_health.json` | trimmed from a real response, WAN IP replaced |
-| `unifi_health_kpn_down.json` | hand-made guess: WAN2 with an empty `alerting_monitors` |
+| `unifi_health.json` | real capture, 12 Dec 2026 (IPs and MACs masked) |
+| `unifi_health_kpn_down.json` | real capture with KPN unplugged: WAN2 monitors report `bad`/`unknown` (IPs and MACs masked) |
 
 Note: the tests expect `rd4_2026.json`. After a capture in another year, rename
 or update the test.
