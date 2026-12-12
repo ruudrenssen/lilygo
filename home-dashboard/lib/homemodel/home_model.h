@@ -65,4 +65,27 @@ struct AgendaDay {
 // The next days with events, starting today (or tomorrow from 18:00 on).
 size_t selectDays(const Agenda &, Ymd today, int hour, AgendaDay *out, size_t maxDays);
 
+// ---------------------------------------------------------------- prices
+
+struct PricePoint {
+    int64_t fromUtc = 0, tillUtc = 0; // seconds since the epoch
+    float price = 0;                  // all-in EUR/kWh
+    bool valid = false;               // false when the source sent null
+};
+
+constexpr size_t kMaxPrices = 48; // 12 hours of quarters
+
+struct PriceSeries {
+    PricePoint points[kMaxPrices];
+    size_t count = 0;
+};
+
+// dynamisch-tarief.nl kwartierprijzen. Returns false only for a wrong shape;
+// an empty list is a valid (empty) series.
+bool parsePrices(JsonVariantConst doc, PriceSeries &out);
+// Index of the interval containing `nowUtc` (from <= now < till), or -1.
+int currentIndex(const PriceSeries &, int64_t nowUtc);
+// Highest valid price. False when there is none.
+bool priceMax(const PriceSeries &, float &max, size_t &idx);
+
 } // namespace home

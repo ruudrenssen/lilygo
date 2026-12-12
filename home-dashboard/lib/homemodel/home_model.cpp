@@ -172,4 +172,41 @@ size_t selectDays(const Agenda &a, Ymd today, int hour, AgendaDay *out, size_t m
     return n;
 }
 
+// ---------------------------------------------------------------- prices
+
+bool parsePrices(JsonVariantConst doc, PriceSeries &out) {
+    JsonArrayConst prices = doc["prices"];
+    if (prices.isNull()) return false;
+    out.count = 0;
+    for (JsonObjectConst item : prices) {
+        if (out.count >= kMaxPrices) break;
+        PricePoint pt;
+        if (!parseIsoUtc(item["from"], pt.fromUtc) || !parseIsoUtc(item["till"], pt.tillUtc)) continue;
+        JsonVariantConst price = item["price"];
+        pt.valid = price.is<float>();
+        pt.price = pt.valid ? price.as<float>() : 0;
+        out.points[out.count++] = pt;
+    }
+    return true;
+}
+
+int currentIndex(const PriceSeries &p, int64_t nowUtc) {
+    for (size_t i = 0; i < p.count; i++)
+        if (p.points[i].fromUtc <= nowUtc && nowUtc < p.points[i].tillUtc) return (int)i;
+    return -1;
+}
+
+bool priceMax(const PriceSeries &p, float &max, size_t &idx) {
+    bool found = false;
+    for (size_t i = 0; i < p.count; i++) {
+        if (!p.points[i].valid) continue;
+        if (!found || p.points[i].price > max) {
+            max = p.points[i].price;
+            idx = i;
+            found = true;
+        }
+    }
+    return found;
+}
+
 } // namespace home

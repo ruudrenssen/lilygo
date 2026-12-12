@@ -200,6 +200,74 @@ void test_select_days_year_rollover() {
     TEST_ASSERT_EQUAL_INT(2027, days[0].day.y);
 }
 
+// ---------------------------------------------------------------- prices
+
+void test_parse_prices_fixture() {
+    JsonDocument doc;
+    TEST_ASSERT_TRUE(loadFixture("prices.json", doc));
+    PriceSeries p;
+    TEST_ASSERT_TRUE(parsePrices(doc.as<JsonVariantConst>(), p));
+    TEST_ASSERT_TRUE(p.count > 0 && p.count <= 48);
+    TEST_ASSERT_TRUE(p.points[0].valid);
+    TEST_ASSERT_TRUE(p.points[0].tillUtc > p.points[0].fromUtc);
+}
+
+void test_prices_with_null() {
+    auto doc = parse(R"({"resolution":"PT15M","prices":[
+        {"from":"2026-12-12T20:00:00+01:00","till":"2026-12-12T20:15:00+01:00","price":0.20},
+        {"from":"2026-12-12T20:15:00+01:00","till":"2026-12-12T20:30:00+01:00","price":null},
+        {"from":"2026-12-12T20:30:00+01:00","till":"2026-12-12T20:45:00+01:00","price":0.31}]})");
+    PriceSeries p;
+    TEST_ASSERT_TRUE(parsePrices(doc.as<JsonVariantConst>(), p));
+    TEST_ASSERT_EQUAL_size_t(3, p.count);
+    TEST_ASSERT_FALSE(p.points[1].valid);
+    float max = 0;
+    size_t idx = 99;
+    TEST_ASSERT_TRUE(priceMax(p, max, idx));
+    TEST_ASSERT_EQUAL_FLOAT(0.31f, max);
+    TEST_ASSERT_EQUAL_size_t(2, idx);
+}
+
+void test_prices_empty() {
+    auto doc = parse(R"({"resolution":"PT15M","source":"none","prices":[]})");
+    PriceSeries p;
+    TEST_ASSERT_TRUE(parsePrices(doc.as<JsonVariantConst>(), p));
+    TEST_ASSERT_EQUAL_size_t(0, p.count);
+    TEST_ASSERT_EQUAL_INT(-1, currentIndex(p, 1797000000LL));
+    float max;
+    size_t idx;
+    TEST_ASSERT_FALSE(priceMax(p, max, idx));
+    auto bad = parse(R"({"error":"x"})");
+    TEST_ASSERT_FALSE(parsePrices(bad.as<JsonVariantConst>(), p));
+}
+
+void test_prices_hourly_fallback() {
+    auto doc = parse(R"({"resolution":"PT60M","prices":[
+        {"from":"2026-12-12T20:00:00+01:00","till":"2026-12-12T21:00:00+01:00","price":0.2},
+        {"from":"2026-12-12T21:00:00+01:00","till":"2026-12-12T22:00:00+01:00","price":0.3}]})");
+    PriceSeries p;
+    TEST_ASSERT_TRUE(parsePrices(doc.as<JsonVariantConst>(), p));
+    int64_t t;
+    parseIsoUtc("2026-12-12T21:30:00+01:00", t);
+    TEST_ASSERT_EQUAL_INT(1, currentIndex(p, t));
+    parseIsoUtc("2026-12-12T22:00:00+01:00", t); // end is exclusive
+    TEST_ASSERT_EQUAL_INT(-1, currentIndex(p, t));
+}
+
+void test_prices_dst_night() {
+    // 25 Oct 2026: 02:45 summer time and 02:00 winter time are different instants.
+    auto doc = parse(R"({"resolution":"PT15M","prices":[
+        {"from":"2026-10-25T02:45:00+02:00","till":"2026-10-25T02:00:00+01:00","price":0.1},
+        {"from":"2026-10-25T02:00:00+01:00","till":"2026-10-25T02:15:00+01:00","price":0.2}]})");
+    PriceSeries p;
+    TEST_ASSERT_TRUE(parsePrices(doc.as<JsonVariantConst>(), p));
+    int64_t t;
+    parseIsoUtc("2026-10-25T00:50:00Z", t);
+    TEST_ASSERT_EQUAL_INT(0, currentIndex(p, t));
+    parseIsoUtc("2026-10-25T01:05:00Z", t);
+    TEST_ASSERT_EQUAL_INT(1, currentIndex(p, t));
+}
+
 int main(int, char **) {
     UNITY_BEGIN();
     RUN_TEST(test_fixtures_load);
@@ -213,5 +281,10 @@ int main(int, char **) {
     RUN_TEST(test_parse_rd4_failure);
     RUN_TEST(test_select_days);
     RUN_TEST(test_select_days_year_rollover);
+    RUN_TEST(test_parse_prices_fixture);
+    RUN_TEST(test_prices_with_null);
+    RUN_TEST(test_prices_empty);
+    RUN_TEST(test_prices_hourly_fallback);
+    RUN_TEST(test_prices_dst_night);
     return UNITY_END();
 }
