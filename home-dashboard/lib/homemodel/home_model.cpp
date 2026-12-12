@@ -1,5 +1,6 @@
 #include "home_model.h"
 
+#include <algorithm>
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -115,6 +116,60 @@ bool parseIsoUtc(const char *s, int64_t &epochUtc) {
     }
     epochUtc = (int64_t)daysFromCivil(day) * 86400 + hh * 3600 + mm * 60 + ss - offset;
     return true;
+}
+
+// ---------------------------------------------------------------- agenda
+
+const char *wasteLabel(const char *t) {
+    static const struct { const char *type, *label; } kLabels[] = {
+        {"residual", "Restafval"}, {"gft", "GFT"},           {"paper", "Papier"},
+        {"pmd", "PMD"},            {"pruning", "Snoeiafval"}, {"best_bag", "BEST-tas"},
+        {"christmas_trees", "Kerstbomen"},
+    };
+    if (!t) return "";
+    for (const auto &l : kLabels)
+        if (strcmp(t, l.type) == 0) return l.label;
+    return t;
+}
+
+bool parseRd4(JsonVariantConst doc, Agenda &into) {
+    if (!doc["success"].as<bool>()) return false;
+    JsonArrayConst groups = doc["data"]["items"];
+    if (groups.isNull()) return false;
+    for (JsonArrayConst group : groups) {
+        for (JsonObjectConst item : group) {
+            if (into.count >= kMaxEvents) break;
+            Ymd day;
+            const char *type = item["type"];
+            if (!type || !parseYmd(item["date"] | "", day)) continue;
+            Event &e = into.events[into.count++];
+            e.day = day;
+            e.kind = EventKind::Waste;
+            snprintf(e.label, sizeof e.label, "%s", wasteLabel(type));
+        }
+    }
+    std::stable_sort(into.events, into.events + into.count, [](const Event &a, const Event &b) {
+        return daysFromCivil(a.day) < daysFromCivil(b.day);
+    });
+    return true;
+}
+
+size_t selectDays(const Agenda &a, Ymd today, int hour, AgendaDay *out, size_t maxDays) {
+    int32_t first = daysFromCivil(today) + (hour >= 18 ? 1 : 0);
+    size_t n = 0;
+    for (size_t i = 0; i < a.count; i++) {
+        const Event &e = a.events[i];
+        if (daysFromCivil(e.day) < first) continue;
+        if (n == 0 || !sameDay(out[n - 1].day, e.day)) {
+            if (n == maxDays) break;
+            out[n] = AgendaDay();
+            out[n].day = e.day;
+            n++;
+        }
+        AgendaDay &d = out[n - 1];
+        if (d.itemCount < kMaxItemsPerDay) d.items[d.itemCount++] = &e;
+    }
+    return n;
 }
 
 } // namespace home

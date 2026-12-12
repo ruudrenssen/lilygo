@@ -116,6 +116,90 @@ void test_parse_iso_utc() {
     TEST_ASSERT_FALSE(parseIsoUtc(nullptr, t));
 }
 
+// ---------------------------------------------------------------- waste / agenda
+
+void test_parse_rd4_fixture() {
+    JsonDocument doc;
+    TEST_ASSERT_TRUE(loadFixture("rd4_2026.json", doc));
+    static Agenda a;
+    a.clear();
+    TEST_ASSERT_TRUE(parseRd4(doc.as<JsonVariantConst>(), a));
+    TEST_ASSERT_TRUE(a.count > 0);
+    for (size_t i = 0; i < a.count; i++) {
+        TEST_ASSERT_TRUE(strlen(a.events[i].label) > 0);
+        if (i) TEST_ASSERT_TRUE(daysFromCivil(a.events[i - 1].day) <= daysFromCivil(a.events[i].day));
+    }
+    // Appending next year keeps the order.
+    size_t before = a.count;
+    TEST_ASSERT_TRUE(loadFixture("rd4_2027.json", doc));
+    TEST_ASSERT_TRUE(parseRd4(doc.as<JsonVariantConst>(), a));
+    TEST_ASSERT_EQUAL_size_t(before + 2, a.count);
+    TEST_ASSERT_EQUAL_INT(2027, a.events[a.count - 1].day.y);
+}
+
+void test_waste_labels() {
+    TEST_ASSERT_EQUAL_STRING("Restafval", wasteLabel("residual"));
+    TEST_ASSERT_EQUAL_STRING("GFT", wasteLabel("gft"));
+    TEST_ASSERT_EQUAL_STRING("Papier", wasteLabel("paper"));
+    TEST_ASSERT_EQUAL_STRING("PMD", wasteLabel("pmd"));
+    TEST_ASSERT_EQUAL_STRING("Snoeiafval", wasteLabel("pruning"));
+    TEST_ASSERT_EQUAL_STRING("BEST-tas", wasteLabel("best_bag"));
+    TEST_ASSERT_EQUAL_STRING("Kerstbomen", wasteLabel("christmas_trees"));
+    TEST_ASSERT_EQUAL_STRING("sloop", wasteLabel("sloop"));
+}
+
+void test_parse_rd4_failure() {
+    static Agenda a;
+    a.clear();
+    auto doc = parse(R"({"success":false})");
+    TEST_ASSERT_FALSE(parseRd4(doc.as<JsonVariantConst>(), a));
+    TEST_ASSERT_EQUAL_size_t(0, a.count);
+}
+
+static void addEvent(Agenda &a, Ymd d, const char *label) {
+    Event &e = a.events[a.count++];
+    e.day = d;
+    e.kind = EventKind::Waste;
+    snprintf(e.label, sizeof e.label, "%s", label);
+}
+
+void test_select_days() {
+    static Agenda a;
+    a.clear();
+    addEvent(a, {2026, 12, 12}, "GFT");
+    addEvent(a, {2026, 12, 16}, "Restafval");
+    addEvent(a, {2026, 12, 16}, "PMD");
+    addEvent(a, {2026, 12, 19}, "Papier");
+    AgendaDay days[5];
+
+    size_t n = selectDays(a, {2026, 12, 12}, 10, days, 5);
+    TEST_ASSERT_EQUAL_size_t(3, n);
+    TEST_ASSERT_EQUAL_INT(12, days[0].day.d);
+    TEST_ASSERT_EQUAL_INT(16, days[1].day.d);
+    TEST_ASSERT_EQUAL_size_t(2, days[1].itemCount);
+    TEST_ASSERT_EQUAL_STRING("PMD", days[1].items[1]->label);
+
+    n = selectDays(a, {2026, 12, 12}, 17, days, 5);
+    TEST_ASSERT_EQUAL_INT(12, days[0].day.d); // still today at 17:59
+    n = selectDays(a, {2026, 12, 12}, 18, days, 5);
+    TEST_ASSERT_EQUAL_size_t(2, n);
+    TEST_ASSERT_EQUAL_INT(16, days[0].day.d); // from 18:00 today is gone
+
+    n = selectDays(a, {2026, 12, 12}, 10, days, 2); // maxDays respected
+    TEST_ASSERT_EQUAL_size_t(2, n);
+}
+
+void test_select_days_year_rollover() {
+    static Agenda a;
+    a.clear();
+    addEvent(a, {2026, 12, 1}, "GFT"); // in the past
+    addEvent(a, {2027, 1, 2}, "Restafval");
+    AgendaDay days[5];
+    size_t n = selectDays(a, {2026, 12, 30}, 9, days, 5);
+    TEST_ASSERT_EQUAL_size_t(1, n);
+    TEST_ASSERT_EQUAL_INT(2027, days[0].day.y);
+}
+
 int main(int, char **) {
     UNITY_BEGIN();
     RUN_TEST(test_fixtures_load);
@@ -124,5 +208,10 @@ int main(int, char **) {
     RUN_TEST(test_short_date);
     RUN_TEST(test_format_euro);
     RUN_TEST(test_parse_iso_utc);
+    RUN_TEST(test_parse_rd4_fixture);
+    RUN_TEST(test_waste_labels);
+    RUN_TEST(test_parse_rd4_failure);
+    RUN_TEST(test_select_days);
+    RUN_TEST(test_select_days_year_rollover);
     return UNITY_END();
 }

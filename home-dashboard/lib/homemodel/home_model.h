@@ -30,4 +30,39 @@ void formatEuro(float euro, char *buf, size_t len);
 // "YYYY-MM-DDTHH:MM[:SS](+HH:MM|-HH:MM|Z)" to seconds since the epoch (UTC).
 bool parseIsoUtc(const char *s, int64_t &epochUtc);
 
+// ---------------------------------------------------------------- agenda
+
+enum class EventKind { Waste }; // birthdays later
+
+struct Event {
+    Ymd day;
+    EventKind kind = EventKind::Waste;
+    char label[24] = "";
+};
+
+constexpr size_t kMaxEvents = 320; // two years of RD4 pickups
+
+struct Agenda {
+    Event events[kMaxEvents];
+    size_t count = 0;
+    void clear() { count = 0; }
+};
+
+// Dutch name for an RD4 waste type; unknown types are returned as given.
+const char *wasteLabel(const char *rd4Type);
+// Appends the pickups from an RD4 waste-calendar response and keeps the agenda
+// sorted by day. Returns false if the response is not a successful calendar.
+bool parseRd4(JsonVariantConst doc, Agenda &into);
+
+constexpr size_t kMaxItemsPerDay = 4;
+
+struct AgendaDay {
+    Ymd day;
+    const Event *items[kMaxItemsPerDay] = {};
+    size_t itemCount = 0;
+};
+
+// The next days with events, starting today (or tomorrow from 18:00 on).
+size_t selectDays(const Agenda &, Ymd today, int hour, AgendaDay *out, size_t maxDays);
+
 } // namespace home
