@@ -1,0 +1,38 @@
+{
+ "latitude": 50.86,
+ "longitude": 6.01,
+ "timezone": "Europe/Amsterdam",
+ "utc_offset_seconds": 3600,
+ "current_units": {
+  "time": "iso8601",
+  "interval": "seconds",
+  "temperature_2m": "\u00b0C",
+  "weather_code": "wmo code"
+ },
+ "current": {
+  "time": "2026-12-12T20:30",
+  "interval": 900,
+  "temperature_2m": 6.2,
+  "weather_code": 61
+ },
+ "daily_units": {
+  "time": "iso8601",
+  "weather_code": "wmo code",
+  "temperature_2m_max": "\u00b0C",
+  "temperature_2m_min": "\u00b0C"
+ },
+ "daily": {
+  "time": [
+   "2026-12-12"
+  ],
+  "weather_code": [
+   63
+  ],
+  "temperature_2m_max": [
+   8.1
+  ],
+  "temperature_2m_min": [
+   3.9
+  ]
+ }
+}

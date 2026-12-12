@@ -1,0 +1,99 @@
+{
+ "meta": {
+  "rc": "ok"
+ },
+ "data": [
+  {
+   "subsystem": "wlan",
+   "status": "warning"
+  },
+  {
+   "subsystem": "wan",
+   "num_gw": 1,
+   "status": "ok",
+   "wan_ip": "203.0.113.10",
+   "gw_name": "Gateway",
+   "isp_name": "Odido Netherlands",
+   "uptime_stats": {
+    "WAN": {
+     "alerting_monitors": [
+      {
+       "availability": 100.0,
+       "health": "good",
+       "id": "eth4.300-0",
+       "latency_average": 5,
+       "target": "ping.ui.com",
+       "type": "icmp"
+      },
+      {
+       "availability": 100.0,
+       "health": "good",
+       "id": "eth4.300-1",
+       "latency_average": 6,
+       "target": "1.1.1.1",
+       "type": "dns"
+      },
+      {
+       "availability": 100.0,
+       "health": "good",
+       "id": "eth4.300-2",
+       "latency_average": 19,
+       "target": "8.8.8.8",
+       "type": "dns"
+      }
+     ],
+     "availability": 100.0,
+     "latency_average": 6,
+     "monitors": [],
+     "time_period": 86400,
+     "uptime": 109760
+    },
+    "WAN2": {
+     "alerting_monitors": [
+      {
+       "availability": 95.0,
+       "health": "good",
+       "id": "eth3-0",
+       "latency_average": 5,
+       "target": "ping.ui.com",
+       "type": "icmp"
+      },
+      {
+       "availability": 33.0,
+       "health": "good",
+       "id": "eth3-1",
+       "latency_average": 6,
+       "target": "1.1.1.1",
+       "type": "dns"
+      },
+      {
+       "availability": 33.0,
+       "health": "good",
+       "id": "eth3-2",
+       "latency_average": 19,
+       "target": "8.8.8.8",
+       "type": "dns"
+      }
+     ],
+     "availability": 99.93,
+     "latency_average": 16,
+     "monitors": [],
+     "time_period": 86400,
+     "uptime": 111261
+    }
+   }
+  },
+  {
+   "subsystem": "www",
+   "status": "ok"
+  },
+  {
+   "subsystem": "lan",
+   "status": "ok"
+  },
+  {
+   "subsystem": "vpn",
+   "status": "unknown"
+  }
+ ]
+}

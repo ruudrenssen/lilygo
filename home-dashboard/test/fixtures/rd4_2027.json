@@ -1,0 +1,17 @@
+{
+ "success": true,
+ "data": {
+  "items": [
+   [
+    {
+     "type": "residual",
+     "date": "2027-01-02"
+    },
+    {
+     "type": "gft",
+     "date": "2027-01-05"
+    }
+   ]
+  ]
+ }
+}

@@ -1,0 +1,573 @@
+{
+ "success": true,
+ "data": {
+  "items": [
+   [
+    {
+     "type": "residual",
+     "date": "2026-01-02"
+    },
+    {
+     "type": "gft",
+     "date": "2026-01-06"
+    },
+    {
+     "type": "paper",
+     "date": "2026-01-09"
+    },
+    {
+     "type": "pmd",
+     "date": "2026-01-09"
+    },
+    {
+     "type": "pmd",
+     "date": "2026-01-13"
+    },
+    {
+     "type": "residual",
+     "date": "2026-01-16"
+    },
+    {
+     "type": "gft",
+     "date": "2026-01-20"
+    },
+    {
+     "type": "pmd",
+     "date": "2026-01-20"
+    },
+    {
+     "type": "paper",
+     "date": "2026-01-23"
+    },
+    {
+     "type": "pmd",
+     "date": "2026-01-27"
+    },
+    {
+     "type": "residual",
+     "date": "2026-01-30"
+    },
+    {
+     "type": "pmd",
+     "date": "2026-01-30"
+    },
+    {
+     "type": "gft",
+     "date": "2026-02-03"
+    },
+    {
+     "type": "paper",
+     "date": "2026-02-06"
+    },
+    {
+     "type": "pmd",
+     "date": "2026-02-10"
+    },
+    {
+     "type": "pmd",
+     "date": "2026-02-10"
+    },
+    {
+     "type": "residual",
+     "date": "2026-02-13"
+    },
+    {
+     "type": "gft",
+     "date": "2026-02-17"
+    },
+    {
+     "type": "paper",
+     "date": "2026-02-20"
+    },
+    {
+     "type": "pmd",
+     "date": "2026-02-20"
+    },
+    {
+     "type": "pmd",
+     "date": "2026-02-24"
+    },
+    {
+     "type": "residual",
+     "date": "2026-02-27"
+    },
+    {
+     "type": "gft",
+     "date": "2026-03-03"
+    },
+    {
+     "type": "pmd",
+     "date": "2026-03-03"
+    },
+    {
+     "type": "paper",
+     "date": "2026-03-06"
+    },
+    {
+     "type": "pmd",
+     "date": "2026-03-10"
+    },
+    {
+     "type": "residual",
+     "date": "2026-03-13"
+    },
+    {
+     "type": "pmd",
+     "date": "2026-03-13"
+    },
+    {
+     "type": "gft",
+     "date": "2026-03-17"
+    },
+    {
+     "type": "paper",
+     "date": "2026-03-20"
+    },
+    {
+     "type": "pmd",
+     "date": "2026-03-24"
+    },
+    {
+     "type": "pmd",
+     "date": "2026-03-24"
+    },
+    {
+     "type": "residual",
+     "date": "2026-03-27"
+    },
+    {
+     "type": "gft",
+     "date": "2026-03-31"
+    },
+    {
+     "type": "paper",
+     "date": "2026-04-03"
+    },
+    {
+     "type": "pmd",
+     "date": "2026-04-03"
+    },
+    {
+     "type": "pmd",
+     "date": "2026-04-07"
+    },
+    {
+     "type": "residual",
+     "date": "2026-04-10"
+    },
+    {
+     "type": "gft",
+     "date": "2026-04-14"
+    },
+    {
+     "type": "pmd",
+     "date": "2026-04-14"
+    },
+    {
+     "type": "paper",
+     "date": "2026-04-17"
+    },
+    {
+     "type": "pmd",
+     "date": "2026-04-21"
+    },
+    {
+     "type": "residual",
+     "date": "2026-04-24"
+    },
+    {
+     "type": "pmd",
+     "date": "2026-04-24"
+    },
+    {
+     "type": "gft",
+     "date": "2026-04-28"
+    },
+    {
+     "type": "paper",
+     "date": "2026-05-01"
+    },
+    {
+     "type": "pmd",
+     "date": "2026-05-05"
+    },
+    {
+     "type": "pmd",
+     "date": "2026-05-05"
+    },
+    {
+     "type": "residual",
+     "date": "2026-05-08"
+    },
+    {
+     "type": "gft",
+     "date": "2026-05-12"
+    },
+    {
+     "type": "paper",
+     "date": "2026-05-15"
+    },
+    {
+     "type": "pmd",
+     "date": "2026-05-15"
+    },
+    {
+     "type": "pmd",
+     "date": "2026-05-19"
+    },
+    {
+     "type": "residual",
+     "date": "2026-05-22"
+    },
+    {
+     "type": "gft",
+     "date": "2026-05-26"
+    },
+    {
+     "type": "pmd",
+     "date": "2026-05-26"
+    },
+    {
+     "type": "paper",
+     "date": "2026-05-29"
+    },
+    {
+     "type": "pmd",
+     "date": "2026-06-02"
+    },
+    {
+     "type": "residual",
+     "date": "2026-06-05"
+    },
+    {
+     "type": "pmd",
+     "date": "2026-06-05"
+    },
+    {
+     "type": "gft",
+     "date": "2026-06-09"
+    },
+    {
+     "type": "paper",
+     "date": "2026-06-12"
+    },
+    {
+     "type": "pmd",
+     "date": "2026-06-16"
+    },
+    {
+     "type": "pmd",
+     "date": "2026-06-16"
+    },
+    {
+     "type": "residual",
+     "date": "2026-06-19"
+    },
+    {
+     "type": "gft",
+     "date": "2026-06-23"
+    },
+    {
+     "type": "paper",
+     "date": "2026-06-26"
+    },
+    {
+     "type": "pmd",
+     "date": "2026-06-26"
+    },
+    {
+     "type": "pmd",
+     "date": "2026-06-30"
+    },
+    {
+     "type": "residual",
+     "date": "2026-07-03"
+    },
+    {
+     "type": "gft",
+     "date": "2026-07-07"
+    },
+    {
+     "type": "pmd",
+     "date": "2026-07-07"
+    },
+    {
+     "type": "paper",
+     "date": "2026-07-10"
+    },
+    {
+     "type": "pmd",
+     "date": "2026-07-14"
+    },
+    {
+     "type": "residual",
+     "date": "2026-07-17"
+    },
+    {
+     "type": "pmd",
+     "date": "2026-07-17"
+    },
+    {
+     "type": "gft",
+     "date": "2026-07-21"
+    },
+    {
+     "type": "paper",
+     "date": "2026-07-24"
+    },
+    {
+     "type": "pmd",
+     "date": "2026-07-28"
+    },
+    {
+     "type": "pmd",
+     "date": "2026-07-28"
+    },
+    {
+     "type": "residual",
+     "date": "2026-07-31"
+    },
+    {
+     "type": "gft",
+     "date": "2026-08-04"
+    },
+    {
+     "type": "paper",
+     "date": "2026-08-07"
+    },
+    {
+     "type": "pmd",
+     "date": "2026-08-07"
+    },
+    {
+     "type": "pmd",
+     "date": "2026-08-11"
+    },
+    {
+     "type": "residual",
+     "date": "2026-08-14"
+    },
+    {
+     "type": "gft",
+     "date": "2026-08-18"
+    },
+    {
+     "type": "pmd",
+     "date": "2026-08-18"
+    },
+    {
+     "type": "paper",
+     "date": "2026-08-21"
+    },
+    {
+     "type": "pmd",
+     "date": "2026-08-25"
+    },
+    {
+     "type": "residual",
+     "date": "2026-08-28"
+    },
+    {
+     "type": "pmd",
+     "date": "2026-08-28"
+    },
+    {
+     "type": "gft",
+     "date": "2026-09-01"
+    },
+    {
+     "type": "paper",
+     "date": "2026-09-04"
+    },
+    {
+     "type": "pmd",
+     "date": "2026-09-08"
+    },
+    {
+     "type": "pmd",
+     "date": "2026-09-08"
+    },
+    {
+     "type": "residual",
+     "date": "2026-09-11"
+    },
+    {
+     "type": "gft",
+     "date": "2026-09-15"
+    },
+    {
+     "type": "paper",
+     "date": "2026-09-18"
+    },
+    {
+     "type": "pmd",
+     "date": "2026-09-18"
+    },
+    {
+     "type": "pmd",
+     "date": "2026-09-22"
+    },
+    {
+     "type": "residual",
+     "date": "2026-09-25"
+    },
+    {
+     "type": "gft",
+     "date": "2026-09-29"
+    },
+    {
+     "type": "pmd",
+     "date": "2026-09-29"
+    },
+    {
+     "type": "paper",
+     "date": "2026-10-02"
+    },
+    {
+     "type": "pmd",
+     "date": "2026-10-06"
+    },
+    {
+     "type": "residual",
+     "date": "2026-10-09"
+    },
+    {
+     "type": "pmd",
+     "date": "2026-10-09"
+    },
+    {
+     "type": "gft",
+     "date": "2026-10-13"
+    },
+    {
+     "type": "paper",
+     "date": "2026-10-16"
+    },
+    {
+     "type": "pmd",
+     "date": "2026-10-20"
+    },
+    {
+     "type": "pmd",
+     "date": "2026-10-20"
+    },
+    {
+     "type": "residual",
+     "date": "2026-10-23"
+    },
+    {
+     "type": "gft",
+     "date": "2026-10-27"
+    },
+    {
+     "type": "paper",
+     "date": "2026-10-30"
+    },
+    {
+     "type": "pmd",
+     "date": "2026-10-30"
+    },
+    {
+     "type": "pmd",
+     "date": "2026-11-03"
+    },
+    {
+     "type": "residual",
+     "date": "2026-11-06"
+    },
+    {
+     "type": "gft",
+     "date": "2026-11-10"
+    },
+    {
+     "type": "pmd",
+     "date": "2026-11-10"
+    },
+    {
+     "type": "paper",
+     "date": "2026-11-13"
+    },
+    {
+     "type": "pmd",
+     "date": "2026-11-17"
+    },
+    {
+     "type": "residual",
+     "date": "2026-11-20"
+    },
+    {
+     "type": "pmd",
+     "date": "2026-11-20"
+    },
+    {
+     "type": "gft",
+     "date": "2026-11-24"
+    },
+    {
+     "type": "paper",
+     "date": "2026-11-27"
+    },
+    {
+     "type": "pmd",
+     "date": "2026-12-01"
+    },
+    {
+     "type": "pmd",
+     "date": "2026-12-01"
+    },
+    {
+     "type": "residual",
+     "date": "2026-12-04"
+    },
+    {
+     "type": "gft",
+     "date": "2026-12-08"
+    },
+    {
+     "type": "paper",
+     "date": "2026-12-11"
+    },
+    {
+     "type": "pmd",
+     "date": "2026-12-11"
+    },
+    {
+     "type": "pmd",
+     "date": "2026-12-15"
+    },
+    {
+     "type": "residual",
+     "date": "2026-12-18"
+    },
+    {
+     "type": "gft",
+     "date": "2026-12-22"
+    },
+    {
+     "type": "pmd",
+     "date": "2026-12-22"
+    },
+    {
+     "type": "paper",
+     "date": "2026-12-25"
+    },
+    {
+     "type": "pmd",
+     "date": "2026-12-29"
+    },
+    {
+     "type": "christmas_trees",
+     "date": "2026-01-10"
+    },
+    {
+     "type": "pruning",
+     "date": "2026-03-14"
+    },
+    {
+     "type": "best_bag",
+     "date": "2026-11-07"
+    }
+   ]
+  ]
+ }
+}
