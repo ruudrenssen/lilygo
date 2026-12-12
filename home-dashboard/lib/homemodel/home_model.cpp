@@ -226,7 +226,8 @@ WeatherIcon iconForWmo(int c) {
     if (c == 1 || c == 2) return WeatherIcon::HalfBewolkt;
     if (c == 3) return WeatherIcon::Bewolkt;
     if (c == 45 || c == 48) return WeatherIcon::Mist;
-    if ((c >= 51 && c <= 67) || (c >= 80 && c <= 82)) return WeatherIcon::Regen;
+    if (c >= 51 && c <= 57) return WeatherIcon::Motregen;
+    if ((c >= 61 && c <= 67) || (c >= 80 && c <= 82)) return WeatherIcon::Regen;
     if ((c >= 71 && c <= 77) || c == 85 || c == 86) return WeatherIcon::Sneeuw;
     if (c >= 95 && c <= 99) return WeatherIcon::Onweer;
     return WeatherIcon::Onbekend;

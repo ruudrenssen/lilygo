@@ -12,6 +12,7 @@
 #include "fonts/text16.h"
 #include "fonts/text16b.h"
 #include "fonts/text28.h"
+#include "weather_icons.h"
 
 namespace ui {
 
@@ -77,113 +78,38 @@ void textRight(uint8_t *fb, const GFXfont *f, int right, int y, const char *s, u
 
 // ------------------------------------------------------------ shapes
 
-void fillCircle(uint8_t *fb, int cx, int cy, int r, uint8_t level) {
-    for (int dy = -r; dy <= r; dy++) {
-        int dx = (int)sqrtf((float)(r * r - dy * dy));
-        epd_draw_hline(cx - dx, cy + dy, 2 * dx + 1, c8(level), fb);
-    }
-}
-
-// A line `w` pixels thick with round ends.
-void thickLine(uint8_t *fb, int x0, int y0, int x1, int y1, int w, uint8_t level) {
-    int steps = (int)fmaxf(fabsf((float)(x1 - x0)), fabsf((float)(y1 - y0)));
-    if (steps == 0) steps = 1;
-    for (int i = 0; i <= steps; i++) {
-        int x = x0 + (x1 - x0) * i / steps, y = y0 + (y1 - y0) * i / steps;
-        fillCircle(fb, x, y, w / 2, level);
-    }
-}
-
 void dottedHLine(uint8_t *fb, int x, int y, int len, uint8_t level) {
     for (int i = 0; i < len; i += 8) epd_fill_rect(x + i, y, 4, 2, c8(level), fb);
 }
 
 // ------------------------------------------------------------ weather icons
 
-// Cloud outline like the sketch: a black border around a white inside. The
-// shape is a union of three circles and a flat base; the border is every
-// inside pixel that has an outside pixel within `border`.
-struct CloudShape {
-    int cx, cy, s;
-    bool inside(int x, int y) const {
-        auto in = [&](int ox, int oy, int r) { return (x - ox) * (x - ox) + (y - oy) * (y - oy) <= r * r; };
-        if (in(cx - s / 2, cy + s / 8, s / 3)) return true;
-        if (in(cx + s / 10, cy - s / 8, s / 2)) return true;
-        if (in(cx + s / 2 + s / 10, cy + s / 6, s / 3)) return true;
-        return x >= cx - s / 2 && x <= cx + s / 2 + s / 10 && y >= cy + s / 8 && y <= cy + s / 8 + s / 3 + s / 12;
-    }
-};
-
-void cloud(uint8_t *fb, int cx, int cy, int s) {
-    const CloudShape shape{cx, cy, s};
-    const int border = s / 11;
-    const int x0 = cx - s / 2 - s / 3, x1 = cx + s / 2 + s / 10 + s / 3;
-    const int y0 = cy - s / 8 - s / 2, y1 = cy + s / 8 + s / 3 + s / 12;
-    for (int y = y0; y <= y1; y++)
-        for (int x = x0; x <= x1; x++) {
-            if (!shape.inside(x, y)) continue;
-            bool edge = false;
-            for (int k = 0; k < 16 && !edge; k++) {
-                float a = k * 3.14159265f / 8;
-                edge = !shape.inside(x + (int)lroundf(cosf(a) * border), y + (int)lroundf(sinf(a) * border));
-            }
-            epd_draw_pixel(x, y, c8(edge ? kBlack : kWhite), fb);
+// Lucide line icons, pre-rendered to 4-bit bitmaps (see tools/icons).
+void blitIcon(uint8_t *fb, const uint8_t *data, int cx, int cy) {
+    const int n = kWeatherIconSize, x0 = cx - n / 2, y0 = cy - n / 2;
+    for (int y = 0; y < n; y++)
+        for (int x = 0; x < n; x++) {
+            uint8_t b = data[(y * n + x) / 2];
+            uint8_t v = (x % 2) ? (b >> 4) : (b & 0x0F);
+            if (v < 15) epd_draw_pixel(x0 + x, y0 + y, c8(v), fb);
         }
-}
-
-void sun(uint8_t *fb, int cx, int cy, int r) {
-    for (int i = 0; i < 8; i++) {
-        float a = i * 3.14159265f / 4;
-        thickLine(fb, cx + (int)(cosf(a) * r * 1.45f), cy + (int)(sinf(a) * r * 1.45f),
-                  cx + (int)(cosf(a) * r * 1.9f), cy + (int)(sinf(a) * r * 1.9f), 8, kBlack);
-    }
-    fillCircle(fb, cx, cy, r, kBlack);
 }
 
 void weatherIcon(uint8_t *fb, WeatherIcon icon, int cx, int cy) {
-    const int s = 130; // overall cloud size
+    const uint8_t *data = nullptr;
     switch (icon) {
-    case WeatherIcon::Zon:
-        sun(fb, cx, cy + 10, 48);
-        break;
-    case WeatherIcon::HalfBewolkt:
-        sun(fb, cx - 50, cy - 25, 36);
-        cloud(fb, cx + 15, cy + 20, s * 3 / 4);
-        break;
-    case WeatherIcon::Bewolkt:
-        cloud(fb, cx, cy, s);
-        break;
-    case WeatherIcon::Mist:
-        for (int i = 0; i < 4; i++)
-            thickLine(fb, cx - 90 + (i % 2) * 20, cy - 40 + i * 30, cx + 90 - (i % 2) * 20, cy - 40 + i * 30, 10,
-                      kBlack);
-        break;
-    case WeatherIcon::Regen:
-        cloud(fb, cx, cy - 30, s);
-        for (int i = 0; i < 4; i++) {
-            int x = cx - 60 + i * 40, y = cy + 60 + (i % 2) * 18;
-            thickLine(fb, x + 12, y, x - 4, y + 40, 8, kBlack);
-        }
-        break;
-    case WeatherIcon::Sneeuw:
-        cloud(fb, cx, cy - 30, s);
-        for (int i = 0; i < 4; i++) {
-            int x = cx - 60 + i * 40, y = cy + 75 + (i % 2) * 22;
-            thickLine(fb, x - 12, y, x + 12, y, 5, kBlack);
-            thickLine(fb, x - 7, y - 10, x + 7, y + 10, 5, kBlack);
-            thickLine(fb, x + 7, y - 10, x - 7, y + 10, 5, kBlack);
-        }
-        break;
-    case WeatherIcon::Onweer:
-        cloud(fb, cx, cy - 30, s);
-        thickLine(fb, cx + 10, cy + 50, cx - 15, cy + 85, 10, kBlack);
-        thickLine(fb, cx - 15, cy + 85, cx + 12, cy + 85, 10, kBlack);
-        thickLine(fb, cx + 12, cy + 85, cx - 12, cy + 125, 10, kBlack);
-        break;
-    case WeatherIcon::Onbekend:
-        text(fb, kLarge, cx - 12, cy + 20, "?");
-        break;
+    case WeatherIcon::Zon: data = kIcon_sun; break;
+    case WeatherIcon::HalfBewolkt: data = kIcon_cloud_sun; break;
+    case WeatherIcon::Bewolkt: data = kIcon_cloud; break;
+    case WeatherIcon::Mist: data = kIcon_cloud_fog; break;
+    case WeatherIcon::Motregen: data = kIcon_cloud_drizzle; break;
+    case WeatherIcon::Regen: data = kIcon_cloud_rain; break;
+    case WeatherIcon::Sneeuw: data = kIcon_cloud_snow; break;
+    case WeatherIcon::Onweer: data = kIcon_cloud_lightning; break;
+    case WeatherIcon::Onbekend: break;
     }
+    if (data) blitIcon(fb, data, cx, cy);
+    else text(fb, kLarge, cx - 12, cy + 20, "?");
 }
 
 // ------------------------------------------------------------ sections
