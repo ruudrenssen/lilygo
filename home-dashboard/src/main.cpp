@@ -1,0 +1,383 @@
+// Home dashboard for the LilyGo T5 4.7" e-paper (ESP32-S3).
+//
+// Shows upcoming waste pickups (RD4), today's weather (Open-Meteo), the
+// electricity price for the next 12 hours (dynamisch-tarief.nl) and whether
+// the two internet lines on the UniFi gateway are up.
+//
+// The screen redraws every REFRESH_MINUTES (with fresh prices), at midnight and
+// 18:00, and right away when an internet line goes down or comes back. Tap the
+// screen or press the button next to the USB port (IO21) to refetch everything.
+
+#ifndef BOARD_HAS_PSRAM
+#error "This firmware needs PSRAM (OPI). Build with the t5-s3 env in platformio.ini."
+#endif
+
+#include <Arduino.h>
+#include <TouchDrvGT911.hpp>
+#include <WiFi.h>
+#include <Wire.h>
+#include <time.h>
+
+#include "config.h"
+#include "epd_driver.h"
+#include "home_model.h"
+#include "http_fetch.h"
+#include "ui.h"
+#include "utilities.h"
+
+// TLS needs more stack than the default 8 KB loop task.
+SET_LOOP_TASK_STACK_SIZE(16 * 1024);
+
+namespace {
+
+using namespace home;
+
+uint8_t *framebuffer = nullptr;
+TouchDrvGT911 touch;
+bool touchOk = false;
+
+// Two agendas so a failed or partial RD4 fetch never wipes the shown one.
+Agenda agendaA, agendaB;
+Agenda *agenda = &agendaA;
+Weather weather;
+PriceSeries prices;
+WanStatus wan;
+Freshness fresh;
+
+int wanFailures = 0;           // consecutive failed gateway polls
+Badge shownBadge = Badge::None;
+int32_t shownScreenKey = -1;
+bool homeShown = false;     // the dashboard (not a message) is on the panel
+bool messageShown = false;
+
+int64_t nextWasteUtc = 0, nextWeatherUtc = 0, nextPricesUtc = 0;
+uint32_t nextWanMs = 0, nextTouchPollMs = 0;
+bool refreshAll = true;
+
+constexpr int64_t kRetrySeconds = 10 * 60;
+
+// ------------------------------------------------------------ time
+
+bool timeValid() { return time(nullptr) > 1700000000; }
+
+struct LocalNow {
+    int64_t utc;
+    Ymd today;
+    int hour, minute;
+    int32_t offset; // local - UTC, seconds
+};
+
+LocalNow localNow() {
+    LocalNow n;
+    time_t t = time(nullptr);
+    struct tm lt;
+    localtime_r(&t, &lt);
+    n.utc = t;
+    n.today = {lt.tm_year + 1900, lt.tm_mon + 1, lt.tm_mday};
+    n.hour = lt.tm_hour;
+    n.minute = lt.tm_min;
+    int64_t localSecs = (int64_t)daysFromCivil(n.today) * 86400 + lt.tm_hour * 3600 + lt.tm_min * 60 + lt.tm_sec;
+    n.offset = (int32_t)(localSecs - n.utc);
+    return n;
+}
+
+// Next 03:00 local time after now.
+int64_t next3am(const LocalNow &n) {
+    int64_t localMidnight = (int64_t)daysFromCivil(n.today) * 86400;
+    int64_t at = localMidnight + 3 * 3600 - n.offset;
+    return at > n.utc ? at : at + 86400;
+}
+
+// One minute past the next quarter-hour boundary (prices change on the quarter).
+int64_t nextQuarter(int64_t utc) {
+    const int64_t period = REFRESH_MINUTES * 60;
+    return ((utc - 60) / period + 1) * period + 60;
+}
+
+// ------------------------------------------------------------ fetching
+
+bool ensureWiFi(uint32_t timeoutMs) {
+    if (WiFi.isConnected()) return true;
+    Serial.printf("[wifi] connecting to %s\n", WIFI_SSID);
+    WiFi.mode(WIFI_STA);
+    WiFi.setAutoReconnect(true);
+    WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+    uint32_t start = millis();
+    while (!WiFi.isConnected() && millis() - start < timeoutMs) delay(200);
+    if (WiFi.isConnected()) {
+        Serial.printf("[wifi] connected, IP %s, RSSI %d\n", WiFi.localIP().toString().c_str(), WiFi.RSSI());
+        configTzTime(TIMEZONE, NTP_SERVER);
+    } else {
+        Serial.println("[wifi] connect failed");
+    }
+    return WiFi.isConnected();
+}
+
+bool fetchWaste(const LocalNow &n) {
+    char postcode[16];
+    snprintf(postcode, sizeof postcode, "%s", RD4_POSTCODE);
+    for (char *p = postcode; *p; p++)
+        if (*p == ' ') *p = '+';
+
+    JsonDocument filter;
+    filter["success"] = true;
+    filter["data"]["items"][0][0]["type"] = true;
+    filter["data"]["items"][0][0]["date"] = true;
+
+    Agenda *next = agenda == &agendaA ? &agendaB : &agendaA;
+    next->clear();
+    // From December on, January's pickups are in next year's calendar.
+    const int years = n.today.m == 12 ? 2 : 1;
+    for (int i = 0; i < years; i++) {
+        char url[256];
+        snprintf(url, sizeof url,
+                 "https://data.rd4.nl/api/v1/waste-calendar?postal_code=%s&house_number=%s"
+                 "&house_number_extension=%s&year=%d",
+                 postcode, RD4_HOUSE_NUMBER, RD4_HOUSE_EXT, n.today.y + i);
+        JsonDocument doc;
+        char err[64];
+        if (!httpGetJson(url, nullptr, doc, &filter, err, sizeof err)) {
+            Serial.printf("[afval] %d failed: %s\n", n.today.y + i, err);
+            if (i == 0) return false;
+            continue; // next year's calendar may simply not be published yet
+        }
+        if (!parseRd4(doc.as<JsonVariantConst>(), *next)) {
+            Serial.printf("[afval] %d: no calendar in response\n", n.today.y + i);
+            if (i == 0) return false;
+        }
+    }
+    agenda = next;
+    Serial.printf("[afval] ok: %u pickups\n", (unsigned)agenda->count);
+    return true;
+}
+
+bool fetchWeather() {
+    char url[320];
+    snprintf(url, sizeof url,
+             "https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f"
+             "&current=temperature_2m,weather_code"
+             "&daily=weather_code,temperature_2m_max,temperature_2m_min"
+             "&timezone=Europe%%2FAmsterdam&forecast_days=1",
+             (double)WEATHER_LAT, (double)WEATHER_LON);
+    JsonDocument doc;
+    char err[64];
+    Weather w;
+    if (!httpGetJson(url, nullptr, doc, nullptr, err, sizeof err)) {
+        Serial.printf("[weer] failed: %s\n", err);
+        return false;
+    }
+    if (!parseWeather(doc.as<JsonVariantConst>(), w)) {
+        Serial.println("[weer] failed: unexpected response");
+        return false;
+    }
+    weather = w;
+    Serial.printf("[weer] ok: %.1f C\n", weather.now);
+    return true;
+}
+
+bool fetchPrices() {
+    JsonDocument doc;
+    char err[64];
+    PriceSeries p;
+    if (!httpGetJson("https://www.dynamisch-tarief.nl/api/stroom/kwartierprijzen?uren=12", nullptr, doc, nullptr,
+                     err, sizeof err)) {
+        Serial.printf("[prijzen] failed: %s\n", err);
+        return false;
+    }
+    if (!parsePrices(doc.as<JsonVariantConst>(), p)) {
+        Serial.println("[prijzen] failed: unexpected response");
+        return false;
+    }
+    prices = p;
+    Serial.printf("[prijzen] ok: %u intervals\n", (unsigned)prices.count);
+    return true;
+}
+
+bool fetchWan() {
+    char url[128];
+    snprintf(url, sizeof url, "https://%s/proxy/network/api/s/default/stat/health", UNIFI_HOST);
+    JsonDocument filter;
+    filter["data"][0]["subsystem"] = true;
+    filter["data"][0]["uptime_stats"]["WAN"]["alerting_monitors"][0]["health"] = true;
+    filter["data"][0]["uptime_stats"]["WAN2"]["alerting_monitors"][0]["health"] = true;
+    JsonDocument doc;
+    char err[64] = "";
+    WanStatus w;
+    bool ok = httpGetJson(url, UNIFI_API_KEY, doc, &filter, err, sizeof err) &&
+              parseWanHealth(doc.as<JsonVariantConst>(), w);
+    if (!ok) {
+        if (!err[0]) snprintf(err, sizeof err, "no wan data in response");
+        // One missed poll is not worth a screen flash; two in a row is.
+        if (++wanFailures >= 2) wan.reachable = false;
+        Serial.printf("[router] failed (%d in a row): %s\n", wanFailures, err);
+        return false;
+    }
+    wanFailures = 0;
+    wan = w;
+    return true;
+}
+
+// ------------------------------------------------------------ drawing
+
+void push() {
+    epd_poweron();
+    epd_clear();
+    epd_draw_grayscale_image(epd_full_screen(), framebuffer);
+    epd_poweroff();
+}
+
+void showMessage(const char *title, const char *detail) {
+    ui::renderMessage(framebuffer, title, detail);
+    push();
+}
+
+void redraw(const LocalNow &n) {
+    ui::ScreenData d;
+    d.today = n.today;
+    d.hour = n.hour;
+    d.utcOffsetSec = n.offset;
+    snprintf(d.updated, sizeof d.updated, "%02d:%02d", n.hour, n.minute);
+    d.agenda = agenda;
+    d.weather = &weather;
+    d.prices = &prices;
+    d.nowUtc = n.utc;
+    d.wan = wan;
+    d.fresh = fresh;
+    d.wifiOk = WiFi.isConnected();
+    d.place = WEATHER_PLACE;
+    d.wan1Name = WAN1_NAME;
+    d.wan2Name = WAN2_NAME;
+    ui::renderHome(framebuffer, d);
+    push();
+    shownBadge = badgeFor(wan);
+    shownScreenKey = screenKey(n.today, n.hour);
+    homeShown = true;
+    Serial.printf("[screen] redrawn at %s\n", d.updated);
+}
+
+// ------------------------------------------------------------ input
+
+void setupTouch() {
+    Wire.begin(BOARD_SDA, BOARD_SCL);
+    pinMode(TOUCH_INT, OUTPUT);
+    digitalWrite(TOUCH_INT, HIGH);
+    // The reset pin is hard-wired, so the address can't be chosen: probe both.
+    uint8_t addr = 0;
+    for (uint8_t a : {0x14, 0x5D}) {
+        Wire.beginTransmission(a);
+        if (Wire.endTransmission() == 0) addr = a;
+    }
+    if (!addr) {
+        Serial.println("[touch] GT911 not found, touch disabled (button still works)");
+        return;
+    }
+    touch.setPins(-1, TOUCH_INT);
+    if (!touch.begin(Wire, addr, BOARD_SDA, BOARD_SCL)) {
+        Serial.println("[touch] GT911 init failed, touch disabled");
+        return;
+    }
+    touch.setMaxCoordinates(EPD_WIDTH, EPD_HEIGHT);
+    touch.setSwapXY(true);
+    touch.setMirrorXY(false, true);
+    touchOk = true;
+}
+
+void pollInput() {
+    uint32_t now = millis();
+    if ((int32_t)(now - nextTouchPollMs) < 0) return;
+    // Polling the GT911 too often upsets it (LilyGo-EPD47 issue #143).
+    nextTouchPollMs = now + 300;
+    if (digitalRead(BUTTON_1) == LOW) {
+        refreshAll = true;
+        nextTouchPollMs = now + 1000;
+        return;
+    }
+    int16_t x, y;
+    if (touchOk && touch.getPoint(&x, &y, 1)) {
+        Serial.printf("[touch] tap at %d,%d\n", x, y);
+        refreshAll = true;
+        nextTouchPollMs = millis() + 800;
+    }
+}
+
+} // namespace
+
+void setup() {
+    Serial.begin(115200);
+    delay(300);
+    Serial.println("\nHome dashboard");
+
+    framebuffer = (uint8_t *)ps_calloc(1, EPD_WIDTH * EPD_HEIGHT / 2);
+    if (!framebuffer) {
+        Serial.println("framebuffer allocation failed");
+        while (true) delay(1000);
+    }
+    epd_init();
+    pinMode(BUTTON_1, INPUT_PULLUP);
+    setupTouch();
+    showMessage("Verbinden...", WIFI_SSID);
+}
+
+void loop() {
+    pollInput();
+    delay(20);
+
+    if (!ensureWiFi(20000)) {
+        if (homeShown && timeValid()) {
+            // Keep the regular redraw going, so the footer says WiFi is gone.
+            LocalNow n = localNow();
+            if (n.utc >= nextPricesUtc || screenKey(n.today, n.hour) != shownScreenKey) {
+                nextPricesUtc = nextQuarter(n.utc);
+                redraw(n);
+            }
+        } else if (!messageShown) {
+            char detail[96];
+            snprintf(detail, sizeof detail, "WiFi \"%s\" niet bereikbaar", WIFI_SSID);
+            showMessage("Geen verbinding", detail);
+            messageShown = true;
+        }
+        delay(5000);
+        return;
+    }
+    if (!timeValid()) {
+        struct tm t;
+        if (!getLocalTime(&t, 5000)) {
+            Serial.println("[time] waiting for NTP");
+            return;
+        }
+    }
+
+    LocalNow n = localNow();
+    bool draw = false;
+
+    if (refreshAll) {
+        refreshAll = false;
+        nextWasteUtc = nextWeatherUtc = nextPricesUtc = 0;
+        nextWanMs = millis();
+        draw = true;
+    }
+    if ((int32_t)(millis() - nextWanMs) >= 0) {
+        nextWanMs = millis() + WAN_POLL_SECONDS * 1000UL;
+        if (fetchWan()) fresh.lastOkUtc[(int)Source::Wan] = n.utc;
+        if (badgeFor(wan) != shownBadge) draw = true;
+    }
+    if (n.utc >= nextWasteUtc) {
+        bool ok = fetchWaste(n);
+        if (ok) fresh.lastOkUtc[(int)Source::Waste] = n.utc;
+        nextWasteUtc = ok ? next3am(n) : n.utc + kRetrySeconds;
+        draw = draw || ok;
+    }
+    if (n.utc >= nextWeatherUtc) {
+        bool ok = fetchWeather();
+        if (ok) fresh.lastOkUtc[(int)Source::Weather] = n.utc;
+        nextWeatherUtc = n.utc + (ok ? 3600 : kRetrySeconds);
+    }
+    if (n.utc >= nextPricesUtc) {
+        if (fetchPrices()) fresh.lastOkUtc[(int)Source::Prices] = n.utc;
+        nextPricesUtc = nextQuarter(n.utc);
+        draw = true; // the regular redraw, also when the fetch failed (shows the age)
+    }
+    if (screenKey(n.today, n.hour) != shownScreenKey) draw = true;
+
+    if (draw) redraw(localNow());
+}
