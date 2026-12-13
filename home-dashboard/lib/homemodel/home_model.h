@@ -95,6 +95,11 @@ bool parsePrices(JsonVariantConst doc, PriceSeries &out);
 int currentIndex(const PriceSeries &, int64_t nowUtc);
 // Highest valid price. False when there is none.
 bool priceMax(const PriceSeries &, float &max, size_t &idx);
+// The chart is laid out in quarter-hour slots from the first interval's start,
+// so hourly (PT60M) intervals and gaps land at their real time.
+int64_t priceStartUtc(const PriceSeries &);
+int priceSlot(const PriceSeries &, size_t i);  // first slot of interval i
+int priceSlots(const PriceSeries &, size_t i); // slots it covers, at least 1
 
 // ---------------------------------------------------------------- weather
 

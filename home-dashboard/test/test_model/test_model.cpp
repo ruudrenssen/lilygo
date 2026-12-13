@@ -272,6 +272,24 @@ void test_prices_hourly_fallback() {
     TEST_ASSERT_EQUAL_INT(-1, currentIndex(p, t));
 }
 
+void test_price_slots_follow_time() {
+    // Hourly fallback: each hour covers 4 quarter slots, so 12 hours still fill the chart.
+    auto doc = parse(R"({"resolution":"PT60M","prices":[
+        {"from":"2026-12-13T18:00:00+01:00","till":"2026-12-13T19:00:00+01:00","price":0.2},
+        {"from":"2026-12-13T19:00:00+01:00","till":"2026-12-13T20:00:00+01:00","price":0.3},
+        {"from":"2026-12-13T21:00:00+01:00","till":"2026-12-13T21:15:00+01:00","price":0.3}]})");
+    PriceSeries p;
+    TEST_ASSERT_TRUE(parsePrices(doc.as<JsonVariantConst>(), p));
+    TEST_ASSERT_EQUAL_INT(0, priceSlot(p, 0));
+    TEST_ASSERT_EQUAL_INT(4, priceSlots(p, 0));
+    TEST_ASSERT_EQUAL_INT(4, priceSlot(p, 1));
+    TEST_ASSERT_EQUAL_INT(12, priceSlot(p, 2)); // a gap keeps its place
+    TEST_ASSERT_EQUAL_INT(1, priceSlots(p, 2));
+    int64_t start;
+    parseIsoUtc("2026-12-13T18:00:00+01:00", start);
+    TEST_ASSERT_EQUAL_INT64(start, priceStartUtc(p));
+}
+
 void test_prices_dst_night() {
     // 25 Oct 2026: 02:45 summer time and 02:00 winter time are different instants.
     auto doc = parse(R"({"resolution":"PT15M","prices":[
@@ -419,6 +437,7 @@ int main(int, char **) {
     RUN_TEST(test_prices_empty);
     RUN_TEST(test_prices_hourly_fallback);
     RUN_TEST(test_prices_dst_night);
+    RUN_TEST(test_price_slots_follow_time);
     RUN_TEST(test_parse_weather_fixture);
     RUN_TEST(test_wmo_icons);
     RUN_TEST(test_wan_both_up);
