@@ -206,6 +206,21 @@ int currentIndex(const PriceSeries &p, int64_t nowUtc) {
     return -1;
 }
 
+int64_t priceStartUtc(const PriceSeries &p) {
+    if (p.count == 0) return 0;
+    const int64_t f = p.points[0].fromUtc;
+    return f - (((f % 900) + 900) % 900);
+}
+
+int priceSlot(const PriceSeries &p, size_t i) {
+    return (int)((p.points[i].fromUtc - priceStartUtc(p)) / 900);
+}
+
+int priceSlots(const PriceSeries &p, size_t i) {
+    const int n = (int)((p.points[i].tillUtc - p.points[i].fromUtc) / 900);
+    return n < 1 ? 1 : n;
+}
+
 bool priceMax(const PriceSeries &p, float &max, size_t &idx) {
     bool found = false;
     for (size_t i = 0; i < p.count; i++) {

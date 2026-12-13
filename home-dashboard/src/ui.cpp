@@ -240,26 +240,47 @@ void drawPrices(uint8_t *fb, const ScreenData &d) {
     auto yFor = [&](float v) { return kChartBottom - (int)((v - min) / range * chartH); };
 
     const int slot = kChartW / (int)kMaxPrices; // 7 px per quarter
-    const int barW = slot - 2;
     const int cur = currentIndex(*p, d.nowUtc);
 
+    // Hour ticks every 3 hours on whole local hours, across the whole 12-hour
+    // window, so the axis stays complete even when the data stops early.
+    const int64_t start = priceStartUtc(*p);
+    for (int q = 0; q < (int)kMaxPrices; q++) {
+        int64_t local = start + (int64_t)q * 900 + d.utcOffsetSec;
+        int minuteOfDay = (int)(((local % 86400) + 86400) % 86400 / 60);
+        if (minuteOfDay % 180 != 0) continue;
+        const int x = kChartX + q * slot;
+        epd_fill_rect(x, kChartBottom + 2, 2, 8, c8(kDark), fb);
+        char hh[4];
+        snprintf(hh, sizeof hh, "%02d", minuteOfDay / 60);
+        text(fb, kSmall, x - 2, kChartBottom + 36, hh, kDark);
+    }
+    // Bars by time: an hourly (PT60M) interval is 4 slots wide.
     for (size_t i = 0; i < p->count; i++) {
         const PricePoint &pt = p->points[i];
-        const int x = kChartX + (int)i * slot;
-        // Hour ticks every 3 hours, on whole hours (local time).
-        int64_t local = pt.fromUtc + d.utcOffsetSec;
-        int minuteOfDay = (int)(((local % 86400) + 86400) % 86400 / 60);
-        if (minuteOfDay % 180 == 0) {
-            epd_fill_rect(x, kChartBottom + 2, 2, 8, c8(kDark), fb);
-            char hh[4];
-            snprintf(hh, sizeof hh, "%02d", minuteOfDay / 60);
-            text(fb, kSmall, x - 2, kChartBottom + 36, hh, kDark);
-        }
-        if (!pt.valid) continue;
+        const int s0 = priceSlot(*p, i);
+        if (!pt.valid || s0 >= (int)kMaxPrices) continue;
+        int n = priceSlots(*p, i);
+        if (s0 + n > (int)kMaxPrices) n = (int)kMaxPrices - s0;
+        const int x = kChartX + s0 * slot, w = n * slot - 2;
         int y = yFor(pt.price);
         const uint8_t level = (int)i == cur ? kBlack : kMid;
-        if (y < zeroY) epd_fill_rect(x, y, barW, zeroY - y, c8(level), fb);
-        else epd_fill_rect(x, zeroY, barW, y - zeroY + 1, c8(level), fb);
+        if (y < zeroY) epd_fill_rect(x, y, w, zeroY - y, c8(level), fb);
+        else epd_fill_rect(x, zeroY, w, y - zeroY + 1, c8(level), fb);
+    }
+    // Data that stops early (tomorrow's prices are published in the afternoon,
+    // sometimes late): say so in the empty part instead of leaving it blank.
+    int endSlot = 0;
+    for (size_t i = 0; i < p->count; i++) {
+        const int e = priceSlot(*p, i) + priceSlots(*p, i);
+        if (e > endSlot) endSlot = e;
+    }
+    if (endSlot <= (int)kMaxPrices - 8) {
+        const char *msg = "nog niet bekend";
+        const int x0 = kChartX + endSlot * slot, room = kChartW - endSlot * slot;
+        if (textWidth(kSmall, msg) > room) msg = "onbekend";
+        if (textWidth(kSmall, msg) <= room)
+            text(fb, kSmall, x0 + (room - textWidth(kSmall, msg)) / 2, zeroY - 12, msg, kDark);
     }
     // Baseline and max line.
     epd_fill_rect(kChartX - 4, zeroY, kChartW + 8, 2, c8(kBlack), fb);
@@ -270,7 +291,7 @@ void drawPrices(uint8_t *fb, const ScreenData &d) {
         formatEuro(p->points[cur].price, euro, sizeof euro);
         snprintf(label, sizeof label, "Nu %s", euro);
         // Mark the current bar with a small triangle above it.
-        const int cx = kChartX + cur * slot + barW / 2, ty = yFor(p->points[cur].price) - 16;
+        const int cx = kChartX + priceSlot(*p, cur) * slot + (priceSlots(*p, cur) * slot - 2) / 2, ty = yFor(p->points[cur].price) - 16;
         for (int row = 0; row < 10; row++) epd_draw_hline(cx - (9 - row) / 2 - 1, ty + row, 9 - row + 2, c8(kBlack), fb);
     } else {
         snprintf(label, sizeof label, "Nu onbekend");
