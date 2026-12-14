@@ -4,9 +4,14 @@
 // electricity price for the next 12 hours (dynamisch-tarief.nl) and whether
 // the two internet lines on the UniFi gateway are up.
 //
-// The screen redraws every REFRESH_MINUTES (with fresh prices), at midnight and
-// 18:00, and right away when an internet line goes down or comes back. Tap the
-// screen or press the button next to the USB port (IO21) to refetch everything.
+// Each part of the screen is redrawn on its own schedule:
+//   prices (+ footer)  every REFRESH_MINUTES, on the quarter
+//   weather            every hour
+//   waste agenda       fetched at 0:00; also redrawn at 18:00 (switch to tomorrow)
+//   date               at 0:00, together with a full refresh that clears ghosting
+//   internet badge     polled every WAN_POLL_SECONDS, redrawn only on a change
+// Tap the screen or press the button next to the USB port (IO21) to refetch
+// everything and redraw the whole screen.
 
 #ifndef BOARD_HAS_PSRAM
 #error "This firmware needs PSRAM (OPI). Build with the t5-s3 env in platformio.ini."
@@ -46,10 +51,13 @@ Freshness fresh;
 
 int wanFailures = 0;           // consecutive failed gateway polls
 Badge shownBadge = Badge::None;
-int32_t shownScreenKey = -1;
+int32_t shownDay = -1;         // daysFromCivil of the date on the panel
+bool shownEvening = false;     // the agenda on the panel uses the 18:00 switch
 bool homeShown = false;     // the dashboard (not a message) is on the panel
 bool messageShown = false;
+uint8_t *areaBuf = nullptr;    // scratch for partial updates
 
+bool wasteDue = true;          // fetch the calendar (at 0:00, retried until it works)
 int64_t nextWasteUtc = 0, nextWeatherUtc = 0, nextPricesUtc = 0;
 uint32_t nextWanMs = 0, nextTouchPollMs = 0;
 bool refreshAll = true;
@@ -81,12 +89,8 @@ LocalNow localNow() {
     return n;
 }
 
-// Next 03:00 local time after now.
-int64_t next3am(const LocalNow &n) {
-    int64_t localMidnight = (int64_t)daysFromCivil(n.today) * 86400;
-    int64_t at = localMidnight + 3 * 3600 - n.offset;
-    return at > n.utc ? at : at + 86400;
-}
+// Start of the next local hour.
+int64_t nextHour(const LocalNow &n) { return n.utc + (60 - n.minute) * 60 - (n.utc % 60); }
 
 // One minute past the next quarter-hour boundary (prices change on the quarter).
 int64_t nextQuarter(int64_t utc) {
@@ -245,12 +249,24 @@ void push() {
     epd_poweroff();
 }
 
+// Pushes one region of the framebuffer to the panel; the rest stays as it is.
+void pushArea(const ui::Box &b) {
+    const int rowBytes = b.w / 2;
+    for (int y = 0; y < b.h; y++)
+        memcpy(areaBuf + y * rowBytes, framebuffer + ((b.y + y) * EPD_WIDTH + b.x) / 2, rowBytes);
+    Rect_t r = {b.x, b.y, b.w, b.h};
+    epd_clear_area(r);
+    epd_draw_grayscale_image(r, areaBuf);
+}
+
 void showMessage(const char *title, const char *detail) {
     ui::renderMessage(framebuffer, title, detail);
     push();
 }
 
-void redraw(const LocalNow &n) {
+// Draws the dashboard into the framebuffer and pushes `regions` to the panel,
+// or the whole screen when `regions` is 0.
+void redraw(const LocalNow &n, uint8_t regions = 0) {
     ui::ScreenData d;
     d.today = n.today;
     d.hour = n.hour;
@@ -267,11 +283,21 @@ void redraw(const LocalNow &n) {
     d.wan1Name = WAN1_NAME;
     d.wan2Name = WAN2_NAME;
     ui::renderHome(framebuffer, d);
-    push();
+    if (regions == 0 || !homeShown) {
+        push();
+        shownDay = daysFromCivil(n.today);
+        shownEvening = n.hour >= 18;
+        Serial.printf("[screen] full redraw at %s\n", d.updated);
+    } else {
+        epd_poweron();
+        for (uint8_t i = 0; i < ui::kRegionCount; i++)
+            if (regions & (1 << i)) pushArea(ui::regionBox((ui::Region)(1 << i)));
+        epd_poweroff();
+        Serial.printf("[screen] regions 0x%02x redrawn at %s\n", regions, d.updated);
+    }
+    if (regions == 0 || (regions & ui::kRegionAgenda)) shownEvening = n.hour >= 18;
     shownBadge = badgeFor(wan);
-    shownScreenKey = screenKey(n.today, n.hour);
     homeShown = true;
-    Serial.printf("[screen] redrawn at %s\n", d.updated);
 }
 
 // ------------------------------------------------------------ input
@@ -327,7 +353,8 @@ void setup() {
     Serial.println("\nHome dashboard");
 
     framebuffer = (uint8_t *)ps_calloc(1, EPD_WIDTH * EPD_HEIGHT / 2);
-    if (!framebuffer) {
+    areaBuf = (uint8_t *)ps_calloc(1, EPD_WIDTH * EPD_HEIGHT / 2);
+    if (!framebuffer || !areaBuf) {
         Serial.println("framebuffer allocation failed");
         while (true) delay(1000);
     }
@@ -343,11 +370,13 @@ void loop() {
 
     if (!wifiReady()) {
         if (homeShown && timeValid()) {
-            // Keep the regular redraw going, so the footer says WiFi is gone.
+            // Keep the regular updates going, so the footer says WiFi is gone.
             LocalNow n = localNow();
-            if (n.utc >= nextPricesUtc || screenKey(n.today, n.hour) != shownScreenKey) {
-                nextPricesUtc = nextQuarter(n.utc);
+            if (daysFromCivil(n.today) != shownDay) {
                 redraw(n);
+            } else if (n.utc >= nextPricesUtc) {
+                nextPricesUtc = nextQuarter(n.utc);
+                redraw(n, ui::kRegionPrices | ui::kRegionFooter);
             }
         } else if (!homeShown && !messageShown && millis() > 30000) {
             char detail[96];
@@ -367,37 +396,49 @@ void loop() {
     }
 
     LocalNow n = localNow();
-    bool draw = false;
+    bool full = false;
+    uint8_t regions = 0;
 
     if (refreshAll) {
         refreshAll = false;
+        wasteDue = true;
         nextWasteUtc = nextWeatherUtc = nextPricesUtc = 0;
         nextWanMs = millis();
-        draw = true;
+        full = true;
+    }
+    if (homeShown && daysFromCivil(n.today) != shownDay) {
+        // Midnight: new date, new calendar, and one full refresh against ghosting.
+        wasteDue = true;
+        nextWasteUtc = 0;
+        full = true;
     }
     if ((int32_t)(millis() - nextWanMs) >= 0) {
         nextWanMs = millis() + WAN_POLL_SECONDS * 1000UL;
         if (fetchWan()) fresh.lastOkUtc[(int)Source::Wan] = n.utc;
-        if (badgeFor(wan) != shownBadge) draw = true;
+        if (badgeFor(wan) != shownBadge) regions |= ui::kRegionBadge;
     }
-    if (n.utc >= nextWasteUtc) {
+    if (wasteDue && n.utc >= nextWasteUtc) {
         bool complete = false;
         bool ok = fetchWaste(n, complete);
         if (ok) fresh.lastOkUtc[(int)Source::Waste] = n.utc;
-        nextWasteUtc = ok && complete ? next3am(n) : n.utc + kRetrySeconds;
-        draw = draw || ok;
+        wasteDue = !(ok && complete);
+        nextWasteUtc = n.utc + kRetrySeconds;
+        if (ok) regions |= ui::kRegionAgenda | ui::kRegionFooter;
     }
     if (n.utc >= nextWeatherUtc) {
         bool ok = fetchWeather();
         if (ok) fresh.lastOkUtc[(int)Source::Weather] = n.utc;
-        nextWeatherUtc = n.utc + (ok ? 3600 : kRetrySeconds);
+        nextWeatherUtc = ok ? nextHour(n) : n.utc + kRetrySeconds;
+        regions |= ok ? ui::kRegionWeather | ui::kRegionFooter : ui::kRegionFooter;
     }
     if (n.utc >= nextPricesUtc) {
         if (fetchPrices()) fresh.lastOkUtc[(int)Source::Prices] = n.utc;
         nextPricesUtc = nextQuarter(n.utc);
-        draw = true; // the regular redraw, also when the fetch failed (shows the age)
+        // The regular update, also when the fetch failed (the footer shows the age).
+        regions |= ui::kRegionPrices | ui::kRegionFooter;
     }
-    if (screenKey(n.today, n.hour) != shownScreenKey) draw = true;
+    if (homeShown && (n.hour >= 18) != shownEvening) regions |= ui::kRegionAgenda; // 18:00 switch
 
-    if (draw) redraw(localNow());
+    if (full) redraw(localNow());
+    else if (regions) redraw(localNow(), regions);
 }
