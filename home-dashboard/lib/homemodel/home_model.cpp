@@ -258,7 +258,17 @@ bool parseWeather(JsonVariantConst doc, Weather &out) {
     out.now = now.as<float>();
     out.min = lo.as<float>();
     out.max = hi.as<float>();
-    out.icon = iconForWmo(code.as<int>());
+    // The icon follows the next hours (most severe code, as WMO day codes do);
+    // without hourly data it shows the day's forecast.
+    int worst = code.as<int>();
+    JsonArrayConst hourly = doc["hourly"]["weather_code"];
+    bool any = false;
+    for (JsonVariantConst h : hourly) {
+        if (!h.is<int>()) continue;
+        if (!any || h.as<int>() > worst) worst = h.as<int>();
+        any = true;
+    }
+    out.icon = iconForWmo(worst);
     out.valid = true;
     return true;
 }

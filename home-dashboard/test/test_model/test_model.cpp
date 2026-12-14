@@ -319,6 +319,23 @@ void test_parse_weather_fixture() {
     TEST_ASSERT_FALSE(w2.valid);
 }
 
+void test_weather_icon_next_hours() {
+    // The icon follows the most severe code of the next hours; min/max stay daily.
+    auto doc = parse(R"({"current":{"temperature_2m":5.4},
+        "hourly":{"weather_code":[1,3,61,2]},
+        "daily":{"weather_code":[95],"temperature_2m_min":[2.0],"temperature_2m_max":[8.0]}})");
+    Weather w;
+    TEST_ASSERT_TRUE(parseWeather(doc.as<JsonVariantConst>(), w));
+    TEST_ASSERT_TRUE(w.icon == WeatherIcon::Regen);
+    TEST_ASSERT_EQUAL_FLOAT(2.0f, w.min);
+    TEST_ASSERT_EQUAL_FLOAT(8.0f, w.max);
+    // Without hourly data it falls back to the day's code.
+    auto day = parse(R"({"current":{"temperature_2m":5.4},
+        "daily":{"weather_code":[95],"temperature_2m_min":[2.0],"temperature_2m_max":[8.0]}})");
+    TEST_ASSERT_TRUE(parseWeather(day.as<JsonVariantConst>(), w));
+    TEST_ASSERT_TRUE(w.icon == WeatherIcon::Onweer);
+}
+
 void test_wmo_icons() {
     TEST_ASSERT_TRUE(iconForWmo(0) == WeatherIcon::Zon);
     TEST_ASSERT_TRUE(iconForWmo(1) == WeatherIcon::HalfBewolkt);
@@ -439,6 +456,7 @@ int main(int, char **) {
     RUN_TEST(test_prices_dst_night);
     RUN_TEST(test_price_slots_follow_time);
     RUN_TEST(test_parse_weather_fixture);
+    RUN_TEST(test_weather_icon_next_hours);
     RUN_TEST(test_wmo_icons);
     RUN_TEST(test_wan_both_up);
     RUN_TEST(test_wan_kpn_down);

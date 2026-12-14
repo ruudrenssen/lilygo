@@ -28,6 +28,10 @@
 #ifndef WEATHER_PLACE
 #define WEATHER_PLACE "Kerkrade"
 #endif
+// The weather icon shows the most severe forecast of this many hours, from now.
+#ifndef WEATHER_ICON_HOURS
+#define WEATHER_ICON_HOURS 4
+#endif
 
 // Names for the UniFi WAN ports: WAN = main line, WAN2 = backup.
 #ifndef WAN1_NAME

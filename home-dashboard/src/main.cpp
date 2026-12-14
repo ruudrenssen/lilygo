@@ -173,13 +173,20 @@ bool fetchWaste(const LocalNow &n, bool &complete) {
     return true;
 }
 
+#define STR_(x) #x
+#define STR(x) STR_(x)
+#define WEATHER_ICON_HOURS_STR STR(WEATHER_ICON_HOURS)
+
+// Today's min/max (daily[0]); the icon from the next WEATHER_ICON_HOURS hours,
+// starting with the current one (forecast_days=2 so they can run past midnight).
 bool fetchWeather() {
     char url[320];
     snprintf(url, sizeof url,
              "https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f"
              "&current=temperature_2m,weather_code"
+             "&hourly=weather_code&forecast_hours=" WEATHER_ICON_HOURS_STR
              "&daily=weather_code,temperature_2m_max,temperature_2m_min"
-             "&timezone=Europe%%2FAmsterdam&forecast_days=1",
+             "&timezone=Europe%%2FAmsterdam&forecast_days=2",
              (double)WEATHER_LAT, (double)WEATHER_LON);
     JsonDocument doc;
     char err[64];

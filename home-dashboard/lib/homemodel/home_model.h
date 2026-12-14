@@ -114,6 +114,8 @@ struct Weather {
 };
 
 // Open-Meteo forecast: temperature from `current`, icon/min/max from daily[0].
+// Open-Meteo forecast. Temperatures are today's; the icon is the most severe
+// `hourly.weather_code` (the next hours), or `daily.weather_code` without it.
 bool parseWeather(JsonVariantConst doc, Weather &out);
 
 // ---------------------------------------------------------------- internet
