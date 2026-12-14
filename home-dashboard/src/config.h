@@ -45,7 +45,7 @@
 // How often to ask the gateway whether both lines are up, in seconds.
 // Checking costs no screen refresh; the screen only redraws on a change.
 #ifndef WAN_POLL_SECONDS
-#define WAN_POLL_SECONDS 60
+#define WAN_POLL_SECONDS 120
 #endif
 
 // POSIX TZ string. Default: Amsterdam.

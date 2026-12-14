@@ -347,6 +347,18 @@ void renderHome(uint8_t *fb, const ScreenData &d) {
     drawFooter(fb, d);
 }
 
+Box regionBox(Region r) {
+    switch (r) {
+    case kRegionAgenda: return {0, 0, 316, EPD_HEIGHT};                     // left of the divider
+    case kRegionBadge: return {322, 0, 448, kBadgeY + kBadgeH + 4};         // above the date
+    case kRegionDate: return {322, 66, 420, 192};                           // "12 dec" + weekday
+    case kRegionWeather: return {736, 0, EPD_WIDTH - 736, 506};             // icon, temperatures, place
+    case kRegionPrices: return {322, 258, 420, 248};                        // label + chart + hours
+    case kRegionFooter: return {322, 506, EPD_WIDTH - 322, EPD_HEIGHT - 506};
+    }
+    return {0, 0, EPD_WIDTH, EPD_HEIGHT};
+}
+
 void renderMessage(uint8_t *fb, const char *title, const char *detail) {
     memset(fb, 0xFF, EPD_WIDTH * EPD_HEIGHT / 2);
     text(fb, kLarge, (EPD_WIDTH - textWidth(kLarge, title)) / 2, 250, title);

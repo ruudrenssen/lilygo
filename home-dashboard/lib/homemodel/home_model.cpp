@@ -319,7 +319,7 @@ int64_t staleAfter(Source s) {
     case Source::Waste: return 2 * 86400;
     case Source::Weather: return 2 * 3600;
     case Source::Prices: return 30 * 60;
-    case Source::Wan: return 3 * 60;
+    case Source::Wan: return 5 * 60; // polled every 2 minutes
     }
     return 0;
 }

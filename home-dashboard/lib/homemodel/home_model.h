@@ -150,7 +150,7 @@ struct Freshness {
 
 int64_t staleAfter(Source);   // seconds: 2 days, 2 h, 30 min, 3 min
 bool isStale(const Freshness &, Source, int64_t nowUtc);
-// Changes at midnight and at 18:00 (agenda switch): redraw when it changes.
+// Changes at midnight and at 18:00 (agenda switch).
 int32_t screenKey(Ymd today, int hour);
 
 } // namespace home

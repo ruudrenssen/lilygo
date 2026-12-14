@@ -408,7 +408,7 @@ void test_staleness() {
     TEST_ASSERT_FALSE(isStale(f, Source::Weather, now));
     TEST_ASSERT_EQUAL_INT64(2 * 86400, staleAfter(Source::Waste));
     TEST_ASSERT_EQUAL_INT64(30 * 60, staleAfter(Source::Prices));
-    TEST_ASSERT_EQUAL_INT64(3 * 60, staleAfter(Source::Wan));
+    TEST_ASSERT_EQUAL_INT64(5 * 60, staleAfter(Source::Wan));
 }
 
 void test_screen_key() {

@@ -30,10 +30,19 @@ An always-on screen for the house on the LilyGo T5 4.7" e-paper board
 - **Footer:** when the screen was drawn, plus any source whose data is old
   ("weer van 14:05") and "Geen WiFi" when the board lost WiFi.
 
-The screen redraws every 15 minutes (with new prices), at midnight and 18:00,
-and on a badge change. Tap the screen or press the button next to the USB port
-(IO21) to fetch everything again. Waste pickups are fetched daily at 03:00,
-weather hourly.
+Each part of the screen is redrawn on its own (a partial e-paper update):
+
+| Part | Fetched | Redrawn |
+|---|---|---|
+| Prices + footer | every 15 minutes, 1 minute past the quarter | every 15 minutes |
+| Weather | every hour, on the hour | when the fetch worked |
+| Waste agenda | daily at 0:00 (retried every 10 minutes) | at 0:00, and at 18:00 when it moves on to tomorrow |
+| Date | | at 0:00 |
+| Internet badge | every 2 minutes | only when it changes |
+
+At 0:00 the whole screen is refreshed once, which also clears the ghosting that
+partial updates leave behind. Tap the screen or press the button next to the USB
+port (IO21) to fetch everything again and redraw the whole screen.
 
 ## UniFi API key
 
