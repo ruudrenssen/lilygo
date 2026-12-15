@@ -42,7 +42,7 @@ static JsonDocument parse(const char *json) {
 
 void test_fixtures_load() {
     const char *names[] = {"rd4_2026.json", "rd4_2027.json", "weather.json", "prices.json",
-                           "unifi_health.json", "unifi_health_kpn_down.json"};
+                           "unifi_health.json", "unifi_health_kpn_down.json", "energyzero.json"};
     for (const char *n : names) {
         JsonDocument doc;
         TEST_ASSERT_TRUE_MESSAGE(loadFixture(n, doc), n);
@@ -290,6 +290,65 @@ void test_price_slots_follow_time() {
     TEST_ASSERT_EQUAL_INT64(start, priceStartUtc(p));
 }
 
+void test_learn_costs_from_dynamisch_tarief() {
+    JsonDocument doc;
+    TEST_ASSERT_TRUE(loadFixture("prices.json", doc));
+    PriceCosts c;
+    TEST_ASSERT_TRUE(learnCosts(doc.as<JsonVariantConst>(), c));
+    // First item: market 0.17742, excl. markup 0.32678, markup 0.02118.
+    TEST_ASSERT_FLOAT_WITHIN(0.0002f, 0.32678f / 1.21f - 0.17742f, c.energyTax);
+    TEST_ASSERT_FLOAT_WITHIN(0.00001f, 0.02118f, c.markup);
+    TEST_ASSERT_FLOAT_WITHIN(0.0002f, 0.34796f, allIn(c, 0.17742f));
+}
+
+void test_energyzero_fills_the_gap() {
+    JsonDocument doc;
+    TEST_ASSERT_TRUE(loadFixture("energyzero.json", doc));
+    PriceCosts c; // config defaults
+    PriceSeries ez;
+    TEST_ASSERT_TRUE(parseEnergyZero(doc.as<JsonVariantConst>(), c, ez));
+    TEST_ASSERT_EQUAL_UINT(24, ez.count);
+    TEST_ASSERT_EQUAL_INT64(3600, ez.points[0].tillUtc - ez.points[0].fromUtc);
+    TEST_ASSERT_FLOAT_WITHIN(0.0001f, allIn(c, 0.130052507f), ez.points[0].price);
+
+    // Empty main source at 01:21 local: the whole 12 hours come from EnergyZero,
+    // starting with the hour under way.
+    int64_t now, start;
+    parseIsoUtc("2026-12-15T01:21:00+01:00", now);
+    parseIsoUtc("2026-12-15T01:00:00+01:00", start);
+    PriceSeries p;
+    TEST_ASSERT_EQUAL_UINT(12, fillPriceGap(p, ez, now));
+    TEST_ASSERT_TRUE(p.fallback);
+    TEST_ASSERT_EQUAL_INT64(start, p.points[0].fromUtc);
+    TEST_ASSERT_EQUAL_INT(0, currentIndex(p, now));
+
+    // Main source has quarters until 03:00: EnergyZero only adds the hours after it.
+    PriceSeries q;
+    int64_t t;
+    parseIsoUtc("2026-12-15T01:15:00+01:00", t);
+    for (int i = 0; i < 7; i++) {
+        q.points[i].fromUtc = t + i * 900;
+        q.points[i].tillUtc = t + (i + 1) * 900;
+        q.points[i].price = 0.3f;
+        q.points[i].valid = true;
+    }
+    q.count = 7; // 01:15 .. 03:00
+    TEST_ASSERT_EQUAL_UINT(10, fillPriceGap(q, ez, now)); // 03:00 .. 13:00, within 12 h of 01:15
+    TEST_ASSERT_EQUAL_INT64(t + 7 * 900, q.points[7].fromUtc);
+    TEST_ASSERT_TRUE(q.fallback);
+
+    // A full main series needs nothing.
+    PriceSeries full;
+    for (int i = 0; i < 48; i++) {
+        full.points[i].fromUtc = t + i * 900;
+        full.points[i].tillUtc = t + (i + 1) * 900;
+        full.points[i].valid = true;
+    }
+    full.count = 48;
+    TEST_ASSERT_EQUAL_UINT(0, fillPriceGap(full, ez, now));
+    TEST_ASSERT_FALSE(full.fallback);
+}
+
 void test_prices_dst_night() {
     // 25 Oct 2026: 02:45 summer time and 02:00 winter time are different instants.
     auto doc = parse(R"({"resolution":"PT15M","prices":[
@@ -317,6 +376,23 @@ void test_parse_weather_fixture() {
     Weather w2;
     TEST_ASSERT_FALSE(parseWeather(bad.as<JsonVariantConst>(), w2));
     TEST_ASSERT_FALSE(w2.valid);
+}
+
+void test_weather_icon_next_hours() {
+    // The icon follows the most severe code of the next hours; min/max stay daily.
+    auto doc = parse(R"({"current":{"temperature_2m":5.4},
+        "hourly":{"weather_code":[1,3,61,2]},
+        "daily":{"weather_code":[95],"temperature_2m_min":[2.0],"temperature_2m_max":[8.0]}})");
+    Weather w;
+    TEST_ASSERT_TRUE(parseWeather(doc.as<JsonVariantConst>(), w));
+    TEST_ASSERT_TRUE(w.icon == WeatherIcon::Regen);
+    TEST_ASSERT_EQUAL_FLOAT(2.0f, w.min);
+    TEST_ASSERT_EQUAL_FLOAT(8.0f, w.max);
+    // Without hourly data it falls back to the day's code.
+    auto day = parse(R"({"current":{"temperature_2m":5.4},
+        "daily":{"weather_code":[95],"temperature_2m_min":[2.0],"temperature_2m_max":[8.0]}})");
+    TEST_ASSERT_TRUE(parseWeather(day.as<JsonVariantConst>(), w));
+    TEST_ASSERT_TRUE(w.icon == WeatherIcon::Onweer);
 }
 
 void test_wmo_icons() {
@@ -438,7 +514,10 @@ int main(int, char **) {
     RUN_TEST(test_prices_hourly_fallback);
     RUN_TEST(test_prices_dst_night);
     RUN_TEST(test_price_slots_follow_time);
+    RUN_TEST(test_learn_costs_from_dynamisch_tarief);
+    RUN_TEST(test_energyzero_fills_the_gap);
     RUN_TEST(test_parse_weather_fixture);
+    RUN_TEST(test_weather_icon_next_hours);
     RUN_TEST(test_wmo_icons);
     RUN_TEST(test_wan_both_up);
     RUN_TEST(test_wan_kpn_down);

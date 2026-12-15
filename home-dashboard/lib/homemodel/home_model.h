@@ -86,7 +86,28 @@ constexpr size_t kMaxPrices = 48; // 12 hours of quarters
 struct PriceSeries {
     PricePoint points[kMaxPrices];
     size_t count = 0;
+    bool fallback = false; // part of it comes from EnergyZero
 };
+
+// What turns a bare market price (EUR/kWh, excl. VAT) into the all-in price
+// dynamisch-tarief.nl shows. Defaults match its prices of Dec 2026; learnCosts()
+// keeps them up to date from each good response.
+struct PriceCosts {
+    float energyTax = 0.0927f; // energy tax + surcharges, excl. VAT
+    float markup = 0.02118f;   // supplier markup, incl. VAT
+    float vat = 1.21f;
+};
+float allIn(const PriceCosts &, float marketExVat);
+// Reads the costs from the first dynamisch-tarief item that has
+// market_price, price_excl_markup and supplier_markup. False when none has.
+bool learnCosts(JsonVariantConst doc, PriceCosts &);
+// api.energyzero.nl/v1/energyprices (interval=4, inclBtw=false): hourly market
+// prices, turned into all-in prices with `costs`.
+bool parseEnergyZero(JsonVariantConst doc, const PriceCosts &costs, PriceSeries &out);
+// Appends the EnergyZero hours that come after the end of `p` (or that are still
+// under way at `nowUtc` when `p` is empty), up to 12 hours from the start of the
+// chart. Sets p.fallback when it added any. Returns how many it added.
+size_t fillPriceGap(PriceSeries &p, const PriceSeries &ez, int64_t nowUtc);
 
 // dynamisch-tarief.nl kwartierprijzen. Returns false only for a wrong shape;
 // an empty list is a valid (empty) series.
@@ -114,6 +135,8 @@ struct Weather {
 };
 
 // Open-Meteo forecast: temperature from `current`, icon/min/max from daily[0].
+// Open-Meteo forecast. Temperatures are today's; the icon is the most severe
+// `hourly.weather_code` (the next hours), or `daily.weather_code` without it.
 bool parseWeather(JsonVariantConst doc, Weather &out);
 
 // ---------------------------------------------------------------- internet

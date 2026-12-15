@@ -9,12 +9,16 @@ An always-on screen for the house on the LilyGo T5 4.7" e-paper board
   "Woensdag: Restafval, PMD". From 18:00 today's pickup drops off and "Morgen"
   leads, because that's when the bin goes out.
 - **Date** in big digits.
-- **Weather** in Kerkrade from Open-Meteo: an icon for today, the current
+- **Weather** in Kerkrade from Open-Meteo: an icon for the next 4 hours, the current
   temperature, and today's min/max.
 - **Electricity price** for the next 12 hours, one bar per quarter, from
   [dynamisch-tarief.nl](https://www.dynamisch-tarief.nl/stroomprijs/api) (all-in
   price incl. taxes). The current quarter is black and labelled "Nu € 0,25";
-  the dotted line marks the highest price.
+  the dotted line marks the highest price. When dynamisch-tarief.nl doesn't have
+  the next 12 hours yet, the rest comes from EnergyZero's hourly prices, made
+  all-in with the energy tax and markup learned from dynamisch-tarief.nl; the
+  footer then says "prijzen deels EnergyZero". dynamisch-tarief.nl is asked again
+  every quarter, so its own prices take over as soon as it has them.
 - **Internet badge**, only when something is wrong. It reads the UniFi gateway
   every minute and redraws right away when a line goes down or comes back:
 
@@ -87,7 +91,8 @@ regenerates the fonts in `src/fonts/` (Roboto, Apache 2.0) if you want other siz
 The weather icons are [Lucide](https://lucide.dev) line icons (ISC license),
 pre-rendered into `src/weather_icons.h` by `node tools/icons/render.js out` and
 `python3 tools/icons/to_header.py out src/weather_icons.h` (needs Playwright and Pillow).
-The icon follows today's forecast (Open-Meteo's daily weather code), not the current sky.
+The icon follows the next 4 hours (`WEATHER_ICON_HOURS`): the most severe of Open-Meteo's
+hourly weather codes, refreshed every hour. Min/max are for the whole day.
 
 ## Data sources
 
@@ -95,5 +100,6 @@ The icon follows today's forecast (Open-Meteo's daily weather code), not the cur
   mijn.rd4.nl; not an official public API, so it may change).
 - Weather: [Open-Meteo](https://open-meteo.com/) (no key).
 - Electricity prices: [dynamisch-tarief.nl](https://www.dynamisch-tarief.nl/stroomprijs/api)
-  (no key, hobby project without guarantees).
+  (no key, hobby project without guarantees), with
+  [EnergyZero](https://api.energyzero.nl/v1/energyprices) as fallback (no key, unofficial).
 - UniFi Network legacy API on the gateway, with an API key.
