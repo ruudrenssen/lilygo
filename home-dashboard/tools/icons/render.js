@@ -7,8 +7,8 @@ const path = require('path');
 
 (async () => {
   const out = process.argv[2] || 'icons-out';
-  const size = parseInt(process.argv[3] || '180', 10);
-  const stroke = process.argv[4] || '1.6';
+  const size = parseInt(process.argv[3] || '240', 10);
+  const stroke = process.argv[4] || '0.9';
   fs.mkdirSync(out, { recursive: true });
   const dir = path.join(__dirname, 'svg');
   const browser = await chromium.launch();

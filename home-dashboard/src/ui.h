@@ -28,21 +28,6 @@ struct ScreenData {
 
 void renderHome(uint8_t *fb, const ScreenData &);
 
-// Parts of the home screen that can be pushed to the panel on their own.
-// Boxes may overlap; x and width are even (the framebuffer packs 2 px a byte).
-enum Region : uint8_t {
-    kRegionAgenda = 1 << 0,
-    kRegionBadge = 1 << 1,
-    kRegionDate = 1 << 2,
-    kRegionWeather = 1 << 3,
-    kRegionPrices = 1 << 4,
-    kRegionFooter = 1 << 5,
-};
-constexpr uint8_t kRegionCount = 6;
-struct Box {
-    int x, y, w, h;
-};
-Box regionBox(Region);
 void renderMessage(uint8_t *fb, const char *title, const char *detail);
 
 } // namespace ui

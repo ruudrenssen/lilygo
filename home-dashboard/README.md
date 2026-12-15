@@ -5,22 +5,23 @@ An always-on screen for the house on the LilyGo T5 4.7" e-paper board
 
 ![Dashboard preview](docs/preview-normal.png)
 
-- **Left:** the next days with a waste pickup (RD4), for example "Vandaag: GFT",
-  "Woensdag: Restafval, PMD". From 18:00 today's pickup drops off and "Morgen"
-  leads, because that's when the bin goes out.
-- **Date** in big digits.
+- **Left:** the next days with a waste pickup (RD4), for example "VANDAAG Papier",
+  "DONDERDAG Restafval". Today's pickup is in a black box. From 18:00 today's
+  pickup drops off and "MORGEN" leads, because that's when the bin goes out.
+- **Date**: the day in big digits and the month.
 - **Weather** in Kerkrade from Open-Meteo: an icon for the next 4 hours, the current
   temperature, and today's min/max.
 - **Electricity price** for the next 12 hours, one bar per quarter, from
   [dynamisch-tarief.nl](https://www.dynamisch-tarief.nl/stroomprijs/api) (all-in
-  price incl. taxes). The current quarter is black and labelled "Nu € 0,25";
-  the dotted line marks the highest price. When dynamisch-tarief.nl doesn't have
+  price incl. taxes). The current quarter is black and marked with a triangle;
+  the dashed line marks the highest price. On the right: the lowest and highest
+  price ("€0,21 – €0,37") and the current one, big. When dynamisch-tarief.nl doesn't have
   the next 12 hours yet, the rest comes from EnergyZero's hourly prices, made
   all-in with the energy tax and markup learned from dynamisch-tarief.nl; the
-  footer then says "prijzen deels EnergyZero". dynamisch-tarief.nl is asked again
+  status line then says "prijzen deels EnergyZero". dynamisch-tarief.nl is asked again
   every quarter, so its own prices take over as soon as it has them.
 - **Internet badge**, only when something is wrong. It reads the UniFi gateway
-  every minute and redraws right away when a line goes down or comes back:
+  every 2 minutes and redraws right away when a line goes down or comes back:
 
   | Situation | Badge |
   | --- | --- |
@@ -31,22 +32,17 @@ An always-on screen for the house on the LilyGo T5 4.7" e-paper board
 
   ![KPN offline](docs/preview-kpn-offline.png)
 
-- **Footer:** when the screen was drawn, plus any source whose data is old
+- **Bottom right:** "bijgewerkt: 01:46", when the screen was drawn, plus any source whose data is old
   ("weer van 14:05") and "Geen WiFi" when the board lost WiFi.
 
-Each part of the screen is redrawn on its own (a partial e-paper update):
+The whole screen redraws every 15 minutes (1 minute past the quarter, with new
+prices) and right away when the internet badge changes. Weather is fetched every
+hour, the waste calendar at 0:00 (retried every 10 minutes when it fails). Tap
+the screen or press the button next to the USB port (IO21) to fetch everything
+again. "bijgewerkt: 01:46" in the bottom right corner says when the screen was
+drawn, after any source whose data is old.
 
-| Part | Fetched | Redrawn |
-|---|---|---|
-| Prices + footer | every 15 minutes, 1 minute past the quarter | every 15 minutes |
-| Weather | every hour, on the hour | when the fetch worked |
-| Waste agenda | daily at 0:00 (retried every 10 minutes) | at 0:00, and at 18:00 when it moves on to tomorrow |
-| Date | | at 0:00 |
-| Internet badge | every 2 minutes | only when it changes |
-
-At 0:00 the whole screen is refreshed once, which also clears the ghosting that
-partial updates leave behind. Tap the screen or press the button next to the USB
-port (IO21) to fetch everything again and redraw the whole screen.
+Layout and fonts (Roboto, Roboto Condensed) follow Rudy's design of Dec 2026.
 
 ## UniFi API key
 
