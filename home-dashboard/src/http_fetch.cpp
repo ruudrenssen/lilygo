@@ -4,7 +4,7 @@
 #include <WiFiClientSecure.h>
 
 bool httpGetJson(const char *url, const char *apiKey, JsonDocument &doc, const JsonDocument *filter,
-                 char *err, size_t errLen) {
+                 char *err, size_t errLen, bool http11) {
     WiFiClientSecure client;
     client.setInsecure();
     client.setHandshakeTimeout(10); // seconds; the default of 120 would stall the loop
@@ -12,7 +12,7 @@ bool httpGetJson(const char *url, const char *apiKey, JsonDocument &doc, const J
     http.setConnectTimeout(8000);
     http.setTimeout(10000);
     // HTTP/1.0 avoids chunked replies, so the body can be parsed as a stream.
-    http.useHTTP10(true);
+    http.useHTTP10(!http11);
     if (!http.begin(client, url)) {
         snprintf(err, errLen, "bad URL");
         return false;
@@ -27,9 +27,15 @@ bool httpGetJson(const char *url, const char *apiKey, JsonDocument &doc, const J
         http.end();
         return false;
     }
-    DeserializationError jsonErr =
-        filter ? deserializeJson(doc, http.getStream(), DeserializationOption::Filter(*filter))
-               : deserializeJson(doc, http.getStream());
+    DeserializationError jsonErr;
+    if (http11) {
+        String body = http.getString(); // de-chunks
+        jsonErr = filter ? deserializeJson(doc, body, DeserializationOption::Filter(*filter))
+                         : deserializeJson(doc, body);
+    } else {
+        jsonErr = filter ? deserializeJson(doc, http.getStream(), DeserializationOption::Filter(*filter))
+                         : deserializeJson(doc, http.getStream());
+    }
     http.end();
     if (jsonErr) {
         snprintf(err, errLen, "JSON: %s", jsonErr.c_str());
