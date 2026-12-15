@@ -27,9 +27,10 @@ gen Text6 6 Roboto-Regular.ttf "$text"            # bijgewerkt + status line
 gen Text16 16 Roboto-Regular.ttf "$text"          # messages
 gen Text16b 16 Roboto-Bold.ttf "$text"            # internet badge
 gen Text28 28 Roboto-Regular.ttf "$text"          # messages
-gen Cond8 8 RobotoCondensed-Regular.ttf "$text"   # min/max, chart hours
-gen Cond8b 8 RobotoCondensed-Bold.ttf "$text"     # agenda headings, place
-gen Cond11 11 RobotoCondensed-Regular.ttf "$text" # agenda items, price range
-gen Cond17b 17 RobotoCondensed-Bold.ttf "$text"   # month, current price
+gen Cond9 9 RobotoCondensed-Regular.ttf "$text"   # chart hours
+gen Cond11 11 RobotoCondensed-Regular.ttf "$text" # agenda days, min/max, price range
+gen Cond15b 15 RobotoCondensed-Bold.ttf "$text"   # place
+gen Cond17b 17 RobotoCondensed-Bold.ttf "$text"   # agenda items, month
+gen Cond22b 22 RobotoCondensed-Bold.ttf "$text"   # current price
 gen Digits52 52 RobotoCondensed-Bold.ttf "$digits" # temperature
 gen Digits78 78 RobotoCondensed-Bold.ttf "$digits" # day of the month
