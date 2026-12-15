@@ -11,12 +11,12 @@ An always-on screen for the house on the LilyGo T5 4.7" e-paper board
 - **Date**: the day in big digits and the month.
 - **Weather** in Kerkrade from Open-Meteo: an icon for the next 4 hours, the current
   temperature, and today's min/max.
-- **Electricity price** for the next 12 hours, one bar per quarter, from
+- **Electricity price** for the next 16 hours, one bar per quarter, from
   [dynamisch-tarief.nl](https://www.dynamisch-tarief.nl/stroomprijs/api) (all-in
-  price incl. taxes). The current quarter is black and marked with a triangle;
-  the dashed line marks the highest price. On the right: the lowest and highest
+  price incl. taxes). The current quarter is black;
+  the dashed line marks the highest price. On the left: the lowest and highest
   price ("€0,21 – €0,37") and the current one, big. When dynamisch-tarief.nl doesn't have
-  the next 12 hours yet, the rest comes from EnergyZero's hourly prices, made
+  the next 16 hours yet, the rest comes from EnergyZero's hourly prices, made
   all-in with the energy tax and markup learned from dynamisch-tarief.nl.
   dynamisch-tarief.nl is asked again
   every quarter, so its own prices take over as soon as it has them.
