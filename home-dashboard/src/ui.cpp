@@ -48,11 +48,11 @@ const GFXfont *const kLarge = &Text28;
 constexpr int kAgendaX = 17, kAgendaRight = 233, kAgendaFirstHeading = 42, kAgendaPitch = 100;
 constexpr int kAgendaItemOffset = 38, kAgendaDividerOffset = 57, kAgendaRows = 5;
 // Date, centred.
-constexpr int kDateCx = 434, kDayBaseline = 201, kMonthBaseline = 257;
+constexpr int kDateCx = 434, kDayBaseline = 241, kMonthBaseline = 299;
 // Weather.
-constexpr int kWeatherCx = 773, kWeatherCy = 115;
-constexpr int kPlaceX = 640, kPlaceBaseline = 257, kMinBaseline = 295, kMaxBaseline = 332, kMinMaxRight = 747;
-constexpr int kTempRight = 926, kTempBaseline = 328;
+constexpr int kWeatherCx = 784, kWeatherCy = 131;
+constexpr int kPlaceX = 640, kPlaceBaseline = 299, kMinBaseline = 337, kMaxBaseline = 374, kMinMaxRight = 747;
+constexpr int kTempRight = 926, kTempBaseline = 370;
 // Price chart: one 11 px slot per quarter, 12 hours.
 constexpr int kChartX = 249, kChartTop = 400, kChartBottom = 500, kSlot = 11, kBarW = 6;
 constexpr int kChartW = kSlot * (int)kMaxPrices;
@@ -62,8 +62,8 @@ constexpr int kPriceX = 796, kNowBaseline = 452, kRangeBaseline = 501;
 constexpr int kNoPricesLineY = kChartTop - 1, kNoPricesBaseline = 472;
 // Internet badge: top of the right side; it may cover the date or the weather.
 constexpr int kRightX = 346, kBadgeY = 16, kBadgeH = 46;
-// Status line: under the date, or bottom right when there is no price chart.
-constexpr int kStatusUnderDateBaseline = 304, kStatusRight = 933, kStatusBaseline = 524;
+// Status line, centred under the date.
+constexpr int kStatusBaseline = 324, kStatusMaxW = 2 * (kDateCx - kChartX);
 
 const char *const kMonths[12] = {"januari", "februari", "maart",     "april",   "mei",      "juni",
                                  "juli",    "augustus", "september", "oktober", "november", "december"};
@@ -334,19 +334,14 @@ void drawStatus(uint8_t *fb, const ScreenData &d) {
         }
     }
     if (used < sizeof line) snprintf(line + used, sizeof line - used, "bijgewerkt: %s", d.updated);
-    float unusedMax;
-    size_t unusedIdx;
-    const bool chart = d.prices && priceMax(*d.prices, unusedMax, unusedIdx);
-    const int room = chart ? 2 * (kDateCx - kChartX) : kStatusRight - kChartX;
-    if (textWidth(kStatus, line) > room) {
+    if (textWidth(kStatus, line) > kStatusMaxW) {
         // Too many problems to list: count them instead.
         int stale = 0;
         for (size_t s = 0; s < kSourceCount; s++) stale += isStale(d.fresh, (Source)s, d.nowUtc);
         snprintf(line, sizeof line, "%s%d bronnen niet actueel  \xC2\xB7  bijgewerkt: %s",
                  d.wifiOk ? "" : "Geen WiFi  \xC2\xB7  ", stale, d.updated);
     }
-    if (chart) text(fb, kStatus, kDateCx - textWidth(kStatus, line) / 2, kStatusUnderDateBaseline, line);
-    else textRight(fb, kStatus, kStatusRight, kStatusBaseline, line);
+    text(fb, kStatus, kDateCx - textWidth(kStatus, line) / 2, kStatusBaseline, line);
 }
 
 } // namespace
