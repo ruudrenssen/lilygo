@@ -17,8 +17,8 @@ An always-on screen for the house on the LilyGo T5 4.7" e-paper board
   the dashed line marks the highest price. On the right: the lowest and highest
   price ("€0,21 – €0,37") and the current one, big. When dynamisch-tarief.nl doesn't have
   the next 12 hours yet, the rest comes from EnergyZero's hourly prices, made
-  all-in with the energy tax and markup learned from dynamisch-tarief.nl; the
-  status line then says "prijzen deels EnergyZero". dynamisch-tarief.nl is asked again
+  all-in with the energy tax and markup learned from dynamisch-tarief.nl.
+  dynamisch-tarief.nl is asked again
   every quarter, so its own prices take over as soon as it has them.
 - **Internet badge**, only when something is wrong. It reads the UniFi gateway
   every 2 minutes and redraws right away when a line goes down or comes back:
@@ -32,8 +32,8 @@ An always-on screen for the house on the LilyGo T5 4.7" e-paper board
 
   ![KPN offline](docs/preview-kpn-offline.png)
 
-- **Under the date:** "bijgewerkt: 01:46", when the screen was drawn, plus any source whose data is old
-  ("weer van 14:05") and "Geen WiFi" when the board lost WiFi.
+- **Under the date:** only "bijgewerkt: 01:46", when the screen was drawn. Old data
+  or a lost WiFi connection show up in the serial log, not on the screen.
 
 The whole screen redraws every 15 minutes (1 minute past the quarter, with new
 prices) and right away when the internet badge changes. Weather is fetched every
