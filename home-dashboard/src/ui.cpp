@@ -313,6 +313,8 @@ void drawFooter(uint8_t *fb, const ScreenData &d) {
     char line[160] = "";
     size_t used = 0;
     if (!d.wifiOk) used += snprintf(line + used, sizeof line - used, "Geen WiFi  \xC2\xB7  ");
+    if (d.prices && d.prices->fallback)
+        used += snprintf(line + used, sizeof line - used, "prijzen deels EnergyZero  \xC2\xB7  ");
     for (size_t s = 0; s < kSourceCount && used < sizeof line; s++) {
         if (!isStale(d.fresh, (Source)s, d.nowUtc)) continue;
         if (d.fresh.lastOkUtc[s] == 0) {

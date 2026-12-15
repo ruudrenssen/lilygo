@@ -115,6 +115,23 @@ int main(int argc, char **argv) {
     ui::renderHome(fb.data(), d);
     save(fb, dir, "short-prices");
 
+    // Main source stops after 20 quarters; EnergyZero hours fill the rest.
+    {
+        PriceSeries ez;
+        for (int h = 0; h < 13; h++) {
+            PricePoint &p = ez.points[ez.count++];
+            p.fromUtc = quarter - quarter % 3600 + h * 3600;
+            p.tillUtc = p.fromUtc + 3600;
+            p.price = 0.25f + 0.03f * (h % 4);
+            p.valid = true;
+        }
+        fillPriceGap(prices, ez, now);
+    }
+    d = base(now);
+    ui::renderHome(fb.data(), d);
+    save(fb, dir, "energyzero-fallback");
+    prices.fallback = false;
+
     prices.count = 0;
     d = base(now);
     d.fresh.lastOkUtc[(int)Source::Prices] = now - 3 * 3600;

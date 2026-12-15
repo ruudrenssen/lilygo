@@ -201,21 +201,55 @@ bool fetchWeather() {
     return true;
 }
 
-bool fetchPrices() {
+PriceCosts priceCosts; // learned from dynamisch-tarief, used for EnergyZero
+
+// EnergyZero hourly market prices, from the hour under way, for the fallback.
+bool fetchEnergyZero(int64_t nowUtc, PriceSeries &ez) {
+    time_t from = (time_t)(nowUtc - nowUtc % 3600), till = from + 13 * 3600;
+    struct tm a, b;
+    gmtime_r(&from, &a);
+    gmtime_r(&till, &b);
+    char url[256];
+    snprintf(url, sizeof url,
+             "https://api.energyzero.nl/v1/energyprices?fromDate=%04d-%02d-%02dT%02d:00:00.000Z"
+             "&tillDate=%04d-%02d-%02dT%02d:00:00.000Z&interval=4&usageType=1&inclBtw=false",
+             a.tm_year + 1900, a.tm_mon + 1, a.tm_mday, a.tm_hour, b.tm_year + 1900, b.tm_mon + 1, b.tm_mday,
+             b.tm_hour);
     JsonDocument doc;
     char err[64];
+    if (!httpGetJson(url, nullptr, doc, nullptr, err, sizeof err)) {
+        Serial.printf("[prijzen] EnergyZero failed: %s\n", err);
+        return false;
+    }
+    return parseEnergyZero(doc.as<JsonVariantConst>(), priceCosts, ez);
+}
+
+// dynamisch-tarief.nl first; whatever it lacks of the next 12 hours comes from
+// EnergyZero. It is asked again every quarter, so its own prices replace the
+// fallback as soon as it has them.
+bool fetchPrices(int64_t nowUtc) {
     PriceSeries p;
-    if (!httpGetJson("https://www.dynamisch-tarief.nl/api/stroom/kwartierprijzen?uren=12", nullptr, doc, nullptr,
-                     err, sizeof err)) {
-        Serial.printf("[prijzen] failed: %s\n", err);
-        return false;
+    {
+        JsonDocument doc;
+        char err[64];
+        if (!httpGetJson("https://www.dynamisch-tarief.nl/api/stroom/kwartierprijzen?uren=12", nullptr, doc, nullptr,
+                         err, sizeof err)) {
+            Serial.printf("[prijzen] failed: %s\n", err);
+        } else if (!parsePrices(doc.as<JsonVariantConst>(), p)) {
+            Serial.println("[prijzen] failed: unexpected response");
+        } else {
+            learnCosts(doc.as<JsonVariantConst>(), priceCosts);
+        }
     }
-    if (!parsePrices(doc.as<JsonVariantConst>(), p)) {
-        Serial.println("[prijzen] failed: unexpected response");
-        return false;
+    size_t own = p.count;
+    if (own < kMaxPrices) {
+        PriceSeries ez;
+        if (fetchEnergyZero(nowUtc, ez)) fillPriceGap(p, ez, nowUtc);
     }
+    if (p.count == 0) return false;
     prices = p;
-    Serial.printf("[prijzen] ok: %u intervals\n", (unsigned)prices.count);
+    Serial.printf("[prijzen] ok: %u intervals, %u from EnergyZero\n", (unsigned)own,
+                  (unsigned)(prices.count - own));
     return true;
 }
 
@@ -436,7 +470,7 @@ void loop() {
         regions |= ok ? ui::kRegionWeather | ui::kRegionFooter : ui::kRegionFooter;
     }
     if (n.utc >= nextPricesUtc) {
-        if (fetchPrices()) fresh.lastOkUtc[(int)Source::Prices] = n.utc;
+        if (fetchPrices(n.utc)) fresh.lastOkUtc[(int)Source::Prices] = n.utc;
         nextPricesUtc = nextQuarter(n.utc);
         // The regular update, also when the fetch failed (the footer shows the age).
         regions |= ui::kRegionPrices | ui::kRegionFooter;

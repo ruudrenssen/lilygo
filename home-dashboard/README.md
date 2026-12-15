@@ -14,7 +14,11 @@ An always-on screen for the house on the LilyGo T5 4.7" e-paper board
 - **Electricity price** for the next 12 hours, one bar per quarter, from
   [dynamisch-tarief.nl](https://www.dynamisch-tarief.nl/stroomprijs/api) (all-in
   price incl. taxes). The current quarter is black and labelled "Nu € 0,25";
-  the dotted line marks the highest price.
+  the dotted line marks the highest price. When dynamisch-tarief.nl doesn't have
+  the next 12 hours yet, the rest comes from EnergyZero's hourly prices, made
+  all-in with the energy tax and markup learned from dynamisch-tarief.nl; the
+  footer then says "prijzen deels EnergyZero". dynamisch-tarief.nl is asked again
+  every quarter, so its own prices take over as soon as it has them.
 - **Internet badge**, only when something is wrong. It reads the UniFi gateway
   every minute and redraws right away when a line goes down or comes back:
 
@@ -96,5 +100,6 @@ hourly weather codes, refreshed every hour. Min/max are for the whole day.
   mijn.rd4.nl; not an official public API, so it may change).
 - Weather: [Open-Meteo](https://open-meteo.com/) (no key).
 - Electricity prices: [dynamisch-tarief.nl](https://www.dynamisch-tarief.nl/stroomprijs/api)
-  (no key, hobby project without guarantees).
+  (no key, hobby project without guarantees), with
+  [EnergyZero](https://api.energyzero.nl/v1/energyprices) as fallback (no key, unofficial).
 - UniFi Network legacy API on the gateway, with an API key.

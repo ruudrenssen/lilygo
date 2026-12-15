@@ -200,6 +200,56 @@ bool parsePrices(JsonVariantConst doc, PriceSeries &out) {
     return true;
 }
 
+float allIn(const PriceCosts &c, float market) { return (market + c.energyTax) * c.vat + c.markup; }
+
+bool learnCosts(JsonVariantConst doc, PriceCosts &c) {
+    for (JsonObjectConst item : doc["prices"].as<JsonArrayConst>()) {
+        JsonVariantConst market = item["market_price"], excl = item["price_excl_markup"],
+                         markup = item["supplier_markup"];
+        if (!market.is<float>() || !excl.is<float>() || !markup.is<float>()) continue;
+        c.energyTax = excl.as<float>() / c.vat - market.as<float>();
+        c.markup = markup.as<float>();
+        return true;
+    }
+    return false;
+}
+
+bool parseEnergyZero(JsonVariantConst doc, const PriceCosts &costs, PriceSeries &out) {
+    JsonArrayConst prices = doc["Prices"];
+    out = PriceSeries();
+    if (prices.isNull()) return false;
+    for (JsonObjectConst item : prices) {
+        if (out.count >= kMaxPrices) break;
+        PricePoint pt;
+        if (!parseIsoUtc(item["readingDate"], pt.fromUtc)) continue;
+        pt.tillUtc = pt.fromUtc + 3600;
+        JsonVariantConst price = item["price"];
+        pt.valid = price.is<float>();
+        pt.price = pt.valid ? allIn(costs, price.as<float>()) : 0;
+        out.points[out.count++] = pt;
+    }
+    return true;
+}
+
+size_t fillPriceGap(PriceSeries &p, const PriceSeries &ez, int64_t nowUtc) {
+    p.fallback = false;
+    const int64_t quarter = nowUtc - (((nowUtc % 900) + 900) % 900);
+    const int64_t windowEnd = (p.count ? p.points[0].fromUtc : quarter) + 12 * 3600;
+    int64_t end = 0;
+    for (size_t i = 0; i < p.count; i++)
+        if (p.points[i].tillUtc > end) end = p.points[i].tillUtc;
+    size_t added = 0;
+    for (size_t i = 0; i < ez.count && p.count < kMaxPrices; i++) {
+        const PricePoint &pt = ez.points[i];
+        if (pt.tillUtc > windowEnd) break;
+        if (p.count ? pt.fromUtc < end : pt.tillUtc <= nowUtc) continue;
+        p.points[p.count++] = pt;
+        added++;
+    }
+    p.fallback = added > 0;
+    return added;
+}
+
 int currentIndex(const PriceSeries &p, int64_t nowUtc) {
     for (size_t i = 0; i < p.count; i++)
         if (p.points[i].fromUtc <= nowUtc && nowUtc < p.points[i].tillUtc) return (int)i;
