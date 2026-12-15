@@ -212,7 +212,8 @@ bool fetchEnergyZero(int64_t nowUtc, PriceSeries &ez) {
              b.tm_hour);
     JsonDocument doc;
     char err[64];
-    if (!httpGetJson(url, nullptr, doc, nullptr, err, sizeof err)) {
+    // EnergyZero refuses HTTP/1.0 with 426 Upgrade Required; its reply is ~2 KB.
+    if (!httpGetJson(url, nullptr, doc, nullptr, err, sizeof err, true)) {
         Serial.printf("[prijzen] EnergyZero failed: %s\n", err);
         return false;
     }

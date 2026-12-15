@@ -63,7 +63,7 @@ constexpr int kNoPricesLineY = kChartTop - 1, kNoPricesBaseline = 472;
 // Internet badge: top of the right side; it may cover the date or the weather.
 constexpr int kRightX = 346, kBadgeY = 16, kBadgeH = 46;
 // Status line, centred under the date.
-constexpr int kStatusBaseline = 324, kStatusMaxW = 2 * (kDateCx - kChartX);
+constexpr int kStatusBaseline = 324;
 
 const char *const kMonths[12] = {"januari", "februari", "maart",     "april",   "mei",      "juni",
                                  "juli",    "augustus", "september", "oktober", "november", "december"};
@@ -309,38 +309,10 @@ void drawBadge(uint8_t *fb, const ScreenData &d) {
     text(fb, kBodyBold, kRightX + 66, kBadgeY + 34, msg, fg, bg);
 }
 
-void hhmmLocal(int64_t utc, int32_t offset, char *buf, size_t len) {
-    int64_t local = utc + offset;
-    int minuteOfDay = (int)(((local % 86400) + 86400) % 86400 / 60);
-    snprintf(buf, len, "%02d:%02d", minuteOfDay / 60, minuteOfDay % 60);
-}
-
-// "bijgewerkt: 01:46", after anything that is wrong or old.
+// "bijgewerkt: 01:46", centred under the date. Nothing else goes there (Rudy).
 void drawStatus(uint8_t *fb, const ScreenData &d) {
-    static const char *const kNames[kSourceCount] = {"afval", "weer", "prijzen", "router"};
-    char line[200] = "";
-    size_t used = 0;
-    if (!d.wifiOk) used += snprintf(line + used, sizeof line - used, "Geen WiFi  \xC2\xB7  ");
-    if (d.prices && d.prices->fallback)
-        used += snprintf(line + used, sizeof line - used, "prijzen deels EnergyZero  \xC2\xB7  ");
-    for (size_t s = 0; s < kSourceCount && used < sizeof line; s++) {
-        if (!isStale(d.fresh, (Source)s, d.nowUtc)) continue;
-        if (d.fresh.lastOkUtc[s] == 0) {
-            used += snprintf(line + used, sizeof line - used, "%s: geen data  \xC2\xB7  ", kNames[s]);
-        } else {
-            char hhmm[8];
-            hhmmLocal(d.fresh.lastOkUtc[s], d.utcOffsetSec, hhmm, sizeof hhmm);
-            used += snprintf(line + used, sizeof line - used, "%s van %s  \xC2\xB7  ", kNames[s], hhmm);
-        }
-    }
-    if (used < sizeof line) snprintf(line + used, sizeof line - used, "bijgewerkt: %s", d.updated);
-    if (textWidth(kStatus, line) > kStatusMaxW) {
-        // Too many problems to list: count them instead.
-        int stale = 0;
-        for (size_t s = 0; s < kSourceCount; s++) stale += isStale(d.fresh, (Source)s, d.nowUtc);
-        snprintf(line, sizeof line, "%s%d bronnen niet actueel  \xC2\xB7  bijgewerkt: %s",
-                 d.wifiOk ? "" : "Geen WiFi  \xC2\xB7  ", stale, d.updated);
-    }
+    char line[32];
+    snprintf(line, sizeof line, "bijgewerkt: %s", d.updated);
     text(fb, kStatus, kDateCx - textWidth(kStatus, line) / 2, kStatusBaseline, line);
 }
 
