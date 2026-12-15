@@ -32,14 +32,14 @@ An always-on screen for the house on the LilyGo T5 4.7" e-paper board
 
   ![KPN offline](docs/preview-kpn-offline.png)
 
-- **Bottom right:** "bijgewerkt: 01:46", when the screen was drawn, plus any source whose data is old
+- **Under the date:** "bijgewerkt: 01:46", when the screen was drawn, plus any source whose data is old
   ("weer van 14:05") and "Geen WiFi" when the board lost WiFi.
 
 The whole screen redraws every 15 minutes (1 minute past the quarter, with new
 prices) and right away when the internet badge changes. Weather is fetched every
 hour, the waste calendar at 0:00 (retried every 10 minutes when it fails). Tap
 the screen or press the button next to the USB port (IO21) to fetch everything
-again. "bijgewerkt: 01:46" in the bottom right corner says when the screen was
+again. "bijgewerkt: 01:46" under the date says when the screen was
 drawn, after any source whose data is old.
 
 Layout and fonts (Roboto, Roboto Condensed) follow Rudy's design of Dec 2026.
