@@ -234,7 +234,7 @@ bool parseEnergyZero(JsonVariantConst doc, const PriceCosts &costs, PriceSeries 
 size_t fillPriceGap(PriceSeries &p, const PriceSeries &ez, int64_t nowUtc) {
     p.fallback = false;
     const int64_t quarter = nowUtc - (((nowUtc % 900) + 900) % 900);
-    const int64_t windowEnd = (p.count ? p.points[0].fromUtc : quarter) + 12 * 3600;
+    const int64_t windowEnd = (p.count ? p.points[0].fromUtc : quarter) + kPriceHours * 3600;
     int64_t end = 0;
     for (size_t i = 0; i < p.count; i++)
         if (p.points[i].tillUtc > end) end = p.points[i].tillUtc;

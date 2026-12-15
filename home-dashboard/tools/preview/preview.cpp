@@ -85,7 +85,7 @@ int main(int argc, char **argv) {
     parseIsoUtc("2026-12-12T10:05:00+01:00", now);
     int64_t quarter;
     parseIsoUtc("2026-12-12T10:00:00+01:00", quarter);
-    makePrices(quarter, 48);
+    makePrices(quarter, kMaxPrices);
 
     ui::ScreenData d = base(now);
     ui::renderHome(fb.data(), d);
@@ -118,7 +118,7 @@ int main(int argc, char **argv) {
     // Main source stops after 20 quarters; EnergyZero hours fill the rest.
     {
         PriceSeries ez;
-        for (int h = 0; h < 13; h++) {
+        for (int h = 0; h <= kPriceHours; h++) {
             PricePoint &p = ez.points[ez.count++];
             p.fromUtc = quarter - quarter % 3600 + h * 3600;
             p.tillUtc = p.fromUtc + 3600;
@@ -137,7 +137,7 @@ int main(int argc, char **argv) {
     d.fresh.lastOkUtc[(int)Source::Prices] = now - 3 * 3600;
     ui::renderHome(fb.data(), d);
     save(fb, dir, "no-prices");
-    makePrices(quarter, 48);
+    makePrices(quarter, kMaxPrices);
 
     size_t saved = agenda.count;
     agenda.count = 0;
@@ -149,7 +149,7 @@ int main(int argc, char **argv) {
     int64_t evening;
     parseIsoUtc("2026-12-12T19:05:00+01:00", evening);
     parseIsoUtc("2026-12-12T19:00:00+01:00", quarter);
-    makePrices(quarter, 48);
+    makePrices(quarter, kMaxPrices);
     d = base(evening);
     d.hour = 19;
     snprintf(d.updated, sizeof d.updated, "19:05");

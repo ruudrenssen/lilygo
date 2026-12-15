@@ -1,7 +1,7 @@
 // Home dashboard for the LilyGo T5 4.7" e-paper (ESP32-S3).
 //
 // Shows upcoming waste pickups (RD4), today's weather (Open-Meteo), the
-// electricity price for the next 12 hours (dynamisch-tarief.nl) and whether
+// electricity price for the next 16 hours (dynamisch-tarief.nl) and whether
 // the two internet lines on the UniFi gateway are up.
 //
 // The whole screen redraws every REFRESH_MINUTES with the new prices, and right
@@ -200,7 +200,7 @@ PriceCosts priceCosts; // learned from dynamisch-tarief, used for EnergyZero
 
 // EnergyZero hourly market prices, from the hour under way, for the fallback.
 bool fetchEnergyZero(int64_t nowUtc, PriceSeries &ez) {
-    time_t from = (time_t)(nowUtc - nowUtc % 3600), till = from + 13 * 3600;
+    time_t from = (time_t)(nowUtc - nowUtc % 3600), till = from + (kPriceHours + 1) * 3600;
     struct tm a, b;
     gmtime_r(&from, &a);
     gmtime_r(&till, &b);
@@ -220,7 +220,7 @@ bool fetchEnergyZero(int64_t nowUtc, PriceSeries &ez) {
     return parseEnergyZero(doc.as<JsonVariantConst>(), priceCosts, ez);
 }
 
-// dynamisch-tarief.nl first; whatever it lacks of the next 12 hours comes from
+// dynamisch-tarief.nl first; whatever it lacks of the next kPriceHours hours comes from
 // EnergyZero. It is asked again every quarter, so its own prices replace the
 // fallback as soon as it has them.
 bool fetchPrices(int64_t nowUtc) {
@@ -228,8 +228,9 @@ bool fetchPrices(int64_t nowUtc) {
     {
         JsonDocument doc;
         char err[64];
-        if (!httpGetJson("https://www.dynamisch-tarief.nl/api/stroom/kwartierprijzen?uren=12", nullptr, doc, nullptr,
-                         err, sizeof err)) {
+        char url[96];
+        snprintf(url, sizeof url, "https://www.dynamisch-tarief.nl/api/stroom/kwartierprijzen?uren=%d", kPriceHours);
+        if (!httpGetJson(url, nullptr, doc, nullptr, err, sizeof err)) {
             Serial.printf("[prijzen] failed: %s\n", err);
         } else if (!parsePrices(doc.as<JsonVariantConst>(), p)) {
             Serial.println("[prijzen] failed: unexpected response");

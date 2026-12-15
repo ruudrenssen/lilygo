@@ -225,7 +225,7 @@ void test_parse_prices_fixture() {
     TEST_ASSERT_TRUE(loadFixture("prices.json", doc));
     PriceSeries p;
     TEST_ASSERT_TRUE(parsePrices(doc.as<JsonVariantConst>(), p));
-    TEST_ASSERT_TRUE(p.count > 0 && p.count <= 48);
+    TEST_ASSERT_TRUE(p.count > 0 && p.count <= kMaxPrices);
     TEST_ASSERT_TRUE(p.points[0].valid);
     TEST_ASSERT_TRUE(p.points[0].tillUtc > p.points[0].fromUtc);
 }
@@ -273,7 +273,7 @@ void test_prices_hourly_fallback() {
 }
 
 void test_price_slots_follow_time() {
-    // Hourly fallback: each hour covers 4 quarter slots, so 12 hours still fill the chart.
+    // Hourly fallback: each hour covers 4 quarter slots, so the hours still fill the chart.
     auto doc = parse(R"({"resolution":"PT60M","prices":[
         {"from":"2026-12-13T18:00:00+01:00","till":"2026-12-13T19:00:00+01:00","price":0.2},
         {"from":"2026-12-13T19:00:00+01:00","till":"2026-12-13T20:00:00+01:00","price":0.3},
@@ -311,13 +311,13 @@ void test_energyzero_fills_the_gap() {
     TEST_ASSERT_EQUAL_INT64(3600, ez.points[0].tillUtc - ez.points[0].fromUtc);
     TEST_ASSERT_FLOAT_WITHIN(0.0001f, allIn(c, 0.130052507f), ez.points[0].price);
 
-    // Empty main source at 01:21 local: the whole 12 hours come from EnergyZero,
+    // Empty main source at 01:21 local: the whole 16 hours come from EnergyZero,
     // starting with the hour under way.
     int64_t now, start;
     parseIsoUtc("2026-12-15T01:21:00+01:00", now);
     parseIsoUtc("2026-12-15T01:00:00+01:00", start);
     PriceSeries p;
-    TEST_ASSERT_EQUAL_UINT(12, fillPriceGap(p, ez, now));
+    TEST_ASSERT_EQUAL_UINT(kPriceHours, fillPriceGap(p, ez, now));
     TEST_ASSERT_TRUE(p.fallback);
     TEST_ASSERT_EQUAL_INT64(start, p.points[0].fromUtc);
     TEST_ASSERT_EQUAL_INT(0, currentIndex(p, now));
@@ -333,18 +333,18 @@ void test_energyzero_fills_the_gap() {
         q.points[i].valid = true;
     }
     q.count = 7; // 01:15 .. 03:00
-    TEST_ASSERT_EQUAL_UINT(10, fillPriceGap(q, ez, now)); // 03:00 .. 13:00, within 12 h of 01:15
+    TEST_ASSERT_EQUAL_UINT(14, fillPriceGap(q, ez, now)); // 03:00 .. 17:00, within 16 h of 01:15
     TEST_ASSERT_EQUAL_INT64(t + 7 * 900, q.points[7].fromUtc);
     TEST_ASSERT_TRUE(q.fallback);
 
     // A full main series needs nothing.
     PriceSeries full;
-    for (int i = 0; i < 48; i++) {
+    for (int i = 0; i < (int)kMaxPrices; i++) {
         full.points[i].fromUtc = t + i * 900;
         full.points[i].tillUtc = t + (i + 1) * 900;
         full.points[i].valid = true;
     }
-    full.count = 48;
+    full.count = kMaxPrices;
     TEST_ASSERT_EQUAL_UINT(0, fillPriceGap(full, ez, now));
     TEST_ASSERT_FALSE(full.fallback);
 }

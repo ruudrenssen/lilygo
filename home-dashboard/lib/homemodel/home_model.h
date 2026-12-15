@@ -81,7 +81,8 @@ struct PricePoint {
     bool valid = false;               // false when the source sent null
 };
 
-constexpr size_t kMaxPrices = 48; // 12 hours of quarters
+constexpr int kPriceHours = 16;                  // hours on the price chart
+constexpr size_t kMaxPrices = kPriceHours * 4; // quarters
 
 struct PriceSeries {
     PricePoint points[kMaxPrices];
@@ -105,8 +106,8 @@ bool learnCosts(JsonVariantConst doc, PriceCosts &);
 // prices, turned into all-in prices with `costs`.
 bool parseEnergyZero(JsonVariantConst doc, const PriceCosts &costs, PriceSeries &out);
 // Appends the EnergyZero hours that come after the end of `p` (or that are still
-// under way at `nowUtc` when `p` is empty), up to 12 hours from the start of the
-// chart. Sets p.fallback when it added any. Returns how many it added.
+// under way at `nowUtc` when `p` is empty), up to kPriceHours from the start of
+// the chart. Sets p.fallback when it added any. Returns how many it added.
 size_t fillPriceGap(PriceSeries &p, const PriceSeries &ez, int64_t nowUtc);
 
 // dynamisch-tarief.nl kwartierprijzen. Returns false only for a wrong shape;

@@ -7,7 +7,7 @@ const path = require('path');
 
 (async () => {
   const out = process.argv[2] || 'icons-out';
-  const size = parseInt(process.argv[3] || '272', 10);
+  const size = parseInt(process.argv[3] || '288', 10);
   const stroke = process.argv[4] || '0.9';
   fs.mkdirSync(out, { recursive: true });
   const dir = path.join(__dirname, 'svg');
