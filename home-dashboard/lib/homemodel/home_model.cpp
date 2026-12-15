@@ -85,7 +85,7 @@ void formatEuro(float euro, char *buf, size_t len) {
     long cents = lroundf(euro * 100.0f);
     const char *sign = cents < 0 ? "-" : "";
     if (cents < 0) cents = -cents;
-    snprintf(buf, len, "%s\xE2\x82\xAC %ld,%02ld", sign, cents / 100, cents % 100);
+    snprintf(buf, len, "%s\xE2\x82\xAC%ld,%02ld", sign, cents / 100, cents % 100);
 }
 
 bool parseIsoUtc(const char *s, int64_t &epochUtc) {

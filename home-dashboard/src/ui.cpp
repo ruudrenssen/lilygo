@@ -5,13 +5,16 @@
 #include <string.h>
 
 #include "epd_driver.h"
-#include "fonts/digits84.h"
-#include "fonts/text9.h"
-#include "fonts/text12.h"
-#include "fonts/text12b.h"
+#include "fonts/cond11.h"
+#include "fonts/cond17b.h"
+#include "fonts/cond8.h"
+#include "fonts/cond8b.h"
+#include "fonts/digits52.h"
+#include "fonts/digits78.h"
 #include "fonts/text16.h"
 #include "fonts/text16b.h"
 #include "fonts/text28.h"
+#include "fonts/text6.h"
 #include "weather_icons.h"
 
 namespace ui {
@@ -21,32 +24,44 @@ namespace {
 using namespace home;
 
 // 4-bit gray levels: 0 = black, 15 = white.
-constexpr uint8_t kBlack = 0, kDark = 5, kMid = 9, kLight = 12, kWhite = 15;
+constexpr uint8_t kBlack = 0, kDark = 5, kMid = 9, kWhite = 15;
+
 inline uint8_t c8(uint8_t level4) { return (uint8_t)(level4 * 17); }
 
-const GFXfont *const kTiny = &Text9;
-const GFXfont *const kSmall = &Text12;
-const GFXfont *const kSmallBold = &Text12b;
+// Roboto Condensed for the dashboard, Roboto for messages and the badge.
+const GFXfont *const kStatus = &Text6;       // "bijgewerkt: 01:46"
+const GFXfont *const kLabel = &Cond8;        // min/max, chart hours
+const GFXfont *const kLabelBold = &Cond8b;   // agenda headings, place
+const GFXfont *const kItem = &Cond11;        // agenda items, price range
+const GFXfont *const kMedium = &Cond17b;     // month, current price
+const GFXfont *const kTemp = &Digits52;      // digits, '-', ' ' and the degree sign only
+const GFXfont *const kDay = &Digits78;       // same
 const GFXfont *const kBody = &Text16;
 const GFXfont *const kBodyBold = &Text16b;
 const GFXfont *const kLarge = &Text28;
-const GFXfont *const kHuge = &Digits84; // digits, '-', ' ' and the degree sign only
 
-constexpr int kMargin = 28;
+// Layout, measured from Rudy's design (Dec 2026), in panel pixels.
+// Left column: agenda, one day per 87 px row; today's row is a black box.
+constexpr int kAgendaX = 17, kAgendaRight = 233, kAgendaFirstHeading = 35, kAgendaPitch = 87;
+constexpr int kAgendaItemOffset = 34, kAgendaDividerOffset = 56, kAgendaRows = 6;
+// Date, centred.
+constexpr int kDateCx = 434, kDayBaseline = 213, kMonthBaseline = 275;
+// Weather.
+constexpr int kWeatherCx = 773, kWeatherCy = 124;
+constexpr int kPlaceX = 640, kPlaceBaseline = 265, kMinBaseline = 298, kMaxBaseline = 323, kMinMaxRight = 708;
+constexpr int kTempRight = 896, kTempBaseline = 327;
+// Price chart: one 11 px slot per quarter, 12 hours.
+constexpr int kChartX = 249, kChartTop = 352, kChartBottom = 467, kSlot = 11, kBarW = 6;
+constexpr int kChartW = kSlot * (int)kMaxPrices;
+constexpr int kMaxLineRight = 935, kHourBaseline = 491;
+constexpr int kPriceX = 795, kRangeBaseline = 409, kNowBaseline = 467, kNoPricesBaseline = 438;
+// Internet badge: top of the right side; it may cover the date or the weather.
+constexpr int kRightX = 346, kBadgeY = 16, kBadgeH = 46;
+// Status line, bottom right.
+constexpr int kStatusRight = 933, kStatusBaseline = 524;
 
-// Left column: agenda.
-constexpr int kAgendaX = kMargin, kAgendaW = 270, kAgendaTop = 64, kAgendaBottom = 516;
-constexpr int kDividerX = 318;
-
-// Right side.
-constexpr int kRightX = 346;
-constexpr int kBadgeY = 16, kBadgeH = 46;  // top of the right column, above the date
-constexpr int kDateBaseline = 195; // digits' top lines up with the first agenda heading
-constexpr int kChartX = kRightX, kChartTop = 340, kChartBottom = 460, kChartW = 336;
-constexpr int kChartLabelBaseline = 318;
-constexpr int kWeatherCx = 836, kWeatherCy = 132;
-constexpr int kTempBaseline = 398, kTempRight = EPD_WIDTH - kMargin;
-constexpr int kFooterBaseline = 526;
+const char *const kMonths[12] = {"januari", "februari", "maart",     "april",   "mei",      "juni",
+                                 "juli",    "augustus", "september", "oktober", "november", "december"};
 
 // ------------------------------------------------------------ text helpers
 
@@ -78,8 +93,13 @@ void textRight(uint8_t *fb, const GFXfont *f, int right, int y, const char *s, u
 
 // ------------------------------------------------------------ shapes
 
-void dottedHLine(uint8_t *fb, int x, int y, int len, uint8_t level) {
-    for (int i = 0; i < len; i += 8) epd_fill_rect(x + i, y, 4, 2, c8(level), fb);
+void dashedHLine(uint8_t *fb, int x, int y, int len, uint8_t level) {
+    for (int i = 0; i < len; i += 6) epd_fill_rect(x + i, y, i + 3 <= len ? 3 : len - i, 1, c8(level), fb);
+}
+
+void upper(char *s) {
+    for (; *s; s++)
+        if (*s >= 'a' && *s <= 'z') *s = (char)(*s - 'a' + 'A');
 }
 
 // ------------------------------------------------------------ weather icons
@@ -109,52 +129,155 @@ void weatherIcon(uint8_t *fb, WeatherIcon icon, int cx, int cy) {
     case WeatherIcon::Onbekend: break;
     }
     if (data) blitIcon(fb, data, cx, cy);
-    else text(fb, kLarge, cx - 12, cy + 20, "?");
 }
 
 // ------------------------------------------------------------ sections
 
+// Joins a day's pickups on one line; when they don't fit, "Restafval +2".
+void agendaLine(const AgendaDay &day, char *buf, size_t len) {
+    buf[0] = 0;
+    for (size_t k = 0; k < day.itemCount; k++) {
+        char candidate[160];
+        snprintf(candidate, sizeof candidate, "%s%s%s", buf, k ? ", " : "", day.items[k]->label);
+        if (textWidth(kItem, candidate) > kAgendaRight - kAgendaX && k > 0) {
+            snprintf(buf, len, "%s +%u", day.items[0]->label, (unsigned)(day.itemCount - 1));
+            return;
+        }
+        snprintf(buf, len, "%s", candidate);
+    }
+}
+
 void drawAgenda(uint8_t *fb, const ScreenData &d) {
-    AgendaDay days[6];
-    size_t n = d.agenda ? selectDays(*d.agenda, d.today, d.hour, days, 6) : 0;
+    AgendaDay days[kAgendaRows];
+    size_t n = d.agenda ? selectDays(*d.agenda, d.today, d.hour, days, kAgendaRows) : 0;
     if (n == 0) {
-        text(fb, kBody, kAgendaX, kAgendaTop + 30, "Geen ophaaldagen", kDark);
-        text(fb, kBody, kAgendaX, kAgendaTop + 68, "bekend", kDark);
+        text(fb, kLabelBold, kAgendaX, kAgendaFirstHeading, "AFVALKALENDER");
+        text(fb, kItem, kAgendaX, kAgendaFirstHeading + kAgendaItemOffset, "Geen ophaaldagen", kDark);
         return;
     }
-    int y = kAgendaTop;
     for (size_t i = 0; i < n; i++) {
         const AgendaDay &day = days[i];
-        const bool isToday = sameDay(day.day, d.today);
-        const GFXfont *itemFont = isToday ? kBodyBold : kBody;
-
-        // Lay the items out first, so a day that doesn't fit is left out whole.
-        char lines[kMaxItemsPerDay][64];
-        int lineCount = 0;
-        for (size_t k = 0; k < day.itemCount; k++) {
-            const char *label = day.items[k]->label;
-            if (lineCount > 0) {
-                char candidate[64];
-                snprintf(candidate, sizeof candidate, "%s, %s", lines[lineCount - 1], label);
-                if (textWidth(itemFont, candidate) <= kAgendaW) {
-                    memcpy(lines[lineCount - 1], candidate, sizeof candidate);
-                    continue;
-                }
-                strncat(lines[lineCount - 1], ",", sizeof lines[0] - strlen(lines[lineCount - 1]) - 1);
-            }
-            snprintf(lines[lineCount++], sizeof lines[0], "%s", label);
-        }
-        // Days are separated by a thin line; the heading and its items stay together.
-        const int top = y + (i > 0 ? 20 : 0);
-        const int contentH = 30 + lineCount * 38 + 10;
-        if (top + contentH > kAgendaBottom) break;
-        if (i > 0) epd_fill_rect(kAgendaX, y, kAgendaW, 2, c8(kMid), fb);
-
-        char heading[40];
+        const int hb = kAgendaFirstHeading + kAgendaPitch * (int)i;
+        const bool today = sameDay(day.day, d.today);
+        const uint8_t fg = today ? kWhite : kBlack, bg = today ? kBlack : kWhite;
+        if (today) epd_fill_rect(0, hb - kAgendaFirstHeading, kAgendaRight, kAgendaPitch + 4, c8(kBlack), fb);
+        char heading[40], line[160];
         dayHeading(day.day, d.today, heading, sizeof heading);
-        text(fb, kBodyBold, kAgendaX, top + 30, heading);
-        for (int l = 0; l < lineCount; l++) text(fb, itemFont, kAgendaX, top + 30 + 38 * (l + 1), lines[l]);
-        y = top + contentH + 14;
+        upper(heading);
+        agendaLine(day, line, sizeof line);
+        text(fb, kLabelBold, kAgendaX, hb, heading, fg, bg);
+        text(fb, kItem, kAgendaX, hb + kAgendaItemOffset, line, fg, bg);
+        if (i + 1 < n && !today) epd_fill_rect(kAgendaX, hb + kAgendaDividerOffset, kAgendaRight - kAgendaX, 1, c8(kBlack), fb);
+    }
+}
+
+void drawDate(uint8_t *fb, const ScreenData &d) {
+    char day[8], month[16];
+    snprintf(day, sizeof day, "%d", d.today.d);
+    snprintf(month, sizeof month, "%s", kMonths[(d.today.m + 11) % 12]);
+    upper(month);
+    text(fb, kDay, kDateCx - textWidth(kDay, day) / 2, kDayBaseline, day);
+    text(fb, kMedium, kDateCx - textWidth(kMedium, month) / 2, kMonthBaseline, month);
+}
+
+void drawWeather(uint8_t *fb, const ScreenData &d) {
+    const Weather *w = d.weather;
+    text(fb, kLabelBold, kPlaceX, kPlaceBaseline, d.place);
+    if (!w || !w->valid) {
+        text(fb, kLabel, kPlaceX, kMinBaseline, "Geen weerdata", kDark);
+        return;
+    }
+    weatherIcon(fb, w->icon, kWeatherCx, kWeatherCy);
+    char t[16];
+    text(fb, kLabel, kPlaceX, kMinBaseline, "min:");
+    snprintf(t, sizeof t, "%d\xC2\xB0", (int)lroundf(w->min));
+    textRight(fb, kLabel, kMinMaxRight, kMinBaseline, t);
+    text(fb, kLabel, kPlaceX, kMaxBaseline, "max:");
+    snprintf(t, sizeof t, "%d\xC2\xB0", (int)lroundf(w->max));
+    textRight(fb, kLabel, kMinMaxRight, kMaxBaseline, t);
+    snprintf(t, sizeof t, "%d\xC2\xB0", (int)lroundf(w->now));
+    textRight(fb, kTemp, kTempRight, kTempBaseline, t);
+}
+
+void drawPrices(uint8_t *fb, const ScreenData &d) {
+    const PriceSeries *p = d.prices;
+    float max = 0;
+    size_t maxIdx = 0;
+    if (!p || !priceMax(*p, max, maxIdx)) {
+        // Neither source has prices: the max line stays, with a note under it.
+        const char *msg = "Energieprijzen niet beschikbaar";
+        dashedHLine(fb, kChartX, kChartTop - 1, kMaxLineRight - kChartX, kBlack);
+        text(fb, kMedium, (kChartX + kMaxLineRight) / 2 - textWidth(kMedium, msg) / 2, kNoPricesBaseline, msg);
+        return;
+    }
+    float min = 0, lowest = max;
+    for (size_t i = 0; i < p->count; i++) {
+        if (!p->points[i].valid) continue;
+        if (p->points[i].price < min) min = p->points[i].price;
+        if (p->points[i].price < lowest) lowest = p->points[i].price;
+    }
+    float top = max > 0 ? max : 0.01f;
+    float range = top - min;
+    if (range <= 0) range = 0.01f;
+    const int chartH = kChartBottom - kChartTop;
+    const int zeroY = kChartBottom - (int)((0 - min) / range * chartH);
+    auto yFor = [&](float v) { return kChartBottom - (int)((v - min) / range * chartH); };
+    const int cur = currentIndex(*p, d.nowUtc);
+
+    // Hour labels every 3 hours on whole local hours, across the whole window,
+    // so the axis stays complete even when the data stops early.
+    const int64_t start = priceStartUtc(*p);
+    for (int q = 0; q < (int)kMaxPrices; q++) {
+        int64_t local = start + (int64_t)q * 900 + d.utcOffsetSec;
+        int minuteOfDay = (int)(((local % 86400) + 86400) % 86400 / 60);
+        if (minuteOfDay % 180 != 0) continue;
+        const int x = kChartX + q * kSlot + kBarW / 2;
+        epd_fill_rect(x, kChartBottom + 1, 1, 7, c8(kBlack), fb);
+        char hh[8];
+        snprintf(hh, sizeof hh, "%d:00", minuteOfDay / 60);
+        text(fb, kLabel, x - textWidth(kLabel, hh) / 2, kHourBaseline, hh);
+    }
+    // Bars by time: an hourly (PT60M or EnergyZero) interval covers 4 slots.
+    int endSlot = 0;
+    for (size_t i = 0; i < p->count; i++) {
+        const PricePoint &pt = p->points[i];
+        const int s0 = priceSlot(*p, i);
+        int n = priceSlots(*p, i);
+        if (s0 + n > endSlot) endSlot = s0 + n;
+        if (!pt.valid || s0 >= (int)kMaxPrices) continue;
+        if (s0 + n > (int)kMaxPrices) n = (int)kMaxPrices - s0;
+        const int y = yFor(pt.price);
+        const uint8_t level = (int)i == cur ? kBlack : kMid;
+        for (int k = 0; k < n; k++) { // an hour is drawn as 4 equal quarter bars
+            const int x = kChartX + (s0 + k) * kSlot;
+            if (y < zeroY) epd_fill_rect(x, y, kBarW, zeroY - y, c8(level), fb);
+            else epd_fill_rect(x, zeroY, kBarW, y - zeroY + 1, c8(level), fb);
+        }
+    }
+    // Data that stops early (tomorrow's prices are published in the afternoon,
+    // sometimes late): say so in the empty part instead of leaving it blank.
+    if (endSlot <= (int)kMaxPrices - 8) {
+        const char *msg = "nog niet bekend";
+        const int x0 = kChartX + endSlot * kSlot, room = kChartW - endSlot * kSlot;
+        if (textWidth(kLabel, msg) <= room)
+            text(fb, kLabel, x0 + (room - textWidth(kLabel, msg)) / 2, zeroY - 12, msg, kDark);
+    }
+    epd_fill_rect(kChartX, zeroY, kChartW - (kSlot - kBarW), 1, c8(kBlack), fb);
+    dashedHLine(fb, kChartX, kChartTop - 1, kMaxLineRight - kChartX, kBlack);
+
+    char a[24], b[24], label[56];
+    formatEuro(lowest, a, sizeof a);
+    formatEuro(max, b, sizeof b);
+    snprintf(label, sizeof label, "%s \xE2\x80\x93 %s", a, b);
+    text(fb, kItem, kPriceX, kRangeBaseline, label);
+    if (cur >= 0 && p->points[cur].valid) {
+        formatEuro(p->points[cur].price, a, sizeof a);
+        text(fb, kMedium, kPriceX, kNowBaseline, a);
+        // Marks the current bar with a small triangle on the max line.
+        const int cx = kChartX + priceSlot(*p, cur) * kSlot + kBarW / 2;
+        for (int row = 0; row < 5; row++) epd_draw_hline(cx - 4 + row, kChartTop - 2 + row, 9 - 2 * row, c8(kBlack), fb);
+    } else {
+        text(fb, kMedium, kPriceX, kNowBaseline, "\xE2\x82\xAC \xE2\x80\x93");
     }
 }
 
@@ -180,137 +303,16 @@ void drawBadge(uint8_t *fb, const ScreenData &d) {
     text(fb, kBodyBold, kRightX + 66, kBadgeY + 34, msg, fg, bg);
 }
 
-void drawDate(uint8_t *fb, const ScreenData &d) {
-    char day[8];
-    snprintf(day, sizeof day, "%d", d.today.d);
-    char date[16];
-    shortDate(d.today, date, sizeof date); // "12 dec"
-    const char *month = strchr(date, ' ');
-    month = month ? month + 1 : "";
-    int x = text(fb, kHuge, kRightX, kDateBaseline, day);
-    x = text(fb, kLarge, x + 14, kDateBaseline, month);
-    char wd[16];
-    snprintf(wd, sizeof wd, "%s", weekdayName(weekday(d.today)));
-    for (char *c = wd; *c; c++)
-        if (*c >= 'a' && *c <= 'z') *c = (char)(*c - 'a' + 'A');
-    // Centred under "12 dec".
-    text(fb, kBody, kRightX + (x - kRightX - textWidth(kBody, wd)) / 2, kDateBaseline + 44, wd); // "ZATERDAG"
-}
-
-// Centred on the weather icon, but never past the right margin.
-void textUnderIcon(uint8_t *fb, const GFXfont *f, int y, const char *s, uint8_t fg = kBlack) {
-    int w = textWidth(f, s), x = kWeatherCx - w / 2;
-    if (x + w > kTempRight) x = kTempRight - w;
-    text(fb, f, x, y, s, fg);
-}
-
-void drawWeather(uint8_t *fb, const ScreenData &d) {
-    const Weather *w = d.weather;
-    if (!w || !w->valid) {
-        weatherIcon(fb, WeatherIcon::Onbekend, kWeatherCx, kWeatherCy);
-        textUnderIcon(fb, kBody, kTempBaseline, "Geen weerdata", kDark);
-    } else {
-        weatherIcon(fb, w->icon, kWeatherCx, kWeatherCy);
-        char t[16];
-        snprintf(t, sizeof t, "%d\xC2\xB0", (int)lroundf(w->now));
-        textUnderIcon(fb, kHuge, kTempBaseline, t);
-        char range[32];
-        snprintf(range, sizeof range, "%d\xC2\xB0 / %d\xC2\xB0", (int)lroundf(w->min), (int)lroundf(w->max));
-        textUnderIcon(fb, kSmall, kTempBaseline + 34, range, kDark);
-    }
-    textUnderIcon(fb, kBody, kTempBaseline + 72, d.place);
-}
-
-void drawPrices(uint8_t *fb, const ScreenData &d) {
-    const PriceSeries *p = d.prices;
-    float max = 0;
-    size_t maxIdx = 0;
-    if (!p || !priceMax(*p, max, maxIdx)) {
-        text(fb, kBody, kChartX, kChartBottom - 20, "Geen prijzen", kDark);
-        return;
-    }
-    float min = 0;
-    for (size_t i = 0; i < p->count; i++)
-        if (p->points[i].valid && p->points[i].price < min) min = p->points[i].price;
-    float top = max > 0 ? max : 0.01f;
-    float range = top - min;
-    if (range <= 0) range = 0.01f;
-    const int chartH = kChartBottom - kChartTop;
-    const int zeroY = kChartBottom - (int)((0 - min) / range * chartH);
-    auto yFor = [&](float v) { return kChartBottom - (int)((v - min) / range * chartH); };
-
-    const int slot = kChartW / (int)kMaxPrices; // 7 px per quarter
-    const int cur = currentIndex(*p, d.nowUtc);
-
-    // Hour ticks every 3 hours on whole local hours, across the whole 12-hour
-    // window, so the axis stays complete even when the data stops early.
-    const int64_t start = priceStartUtc(*p);
-    for (int q = 0; q < (int)kMaxPrices; q++) {
-        int64_t local = start + (int64_t)q * 900 + d.utcOffsetSec;
-        int minuteOfDay = (int)(((local % 86400) + 86400) % 86400 / 60);
-        if (minuteOfDay % 180 != 0) continue;
-        const int x = kChartX + q * slot;
-        epd_fill_rect(x, kChartBottom + 2, 2, 8, c8(kDark), fb);
-        char hh[4];
-        snprintf(hh, sizeof hh, "%02d", minuteOfDay / 60);
-        text(fb, kSmall, x - 2, kChartBottom + 36, hh, kDark);
-    }
-    // Bars by time: an hourly (PT60M) interval is 4 slots wide.
-    for (size_t i = 0; i < p->count; i++) {
-        const PricePoint &pt = p->points[i];
-        const int s0 = priceSlot(*p, i);
-        if (!pt.valid || s0 >= (int)kMaxPrices) continue;
-        int n = priceSlots(*p, i);
-        if (s0 + n > (int)kMaxPrices) n = (int)kMaxPrices - s0;
-        const int x = kChartX + s0 * slot, w = n * slot - 2;
-        int y = yFor(pt.price);
-        const uint8_t level = (int)i == cur ? kBlack : kMid;
-        if (y < zeroY) epd_fill_rect(x, y, w, zeroY - y, c8(level), fb);
-        else epd_fill_rect(x, zeroY, w, y - zeroY + 1, c8(level), fb);
-    }
-    // Data that stops early (tomorrow's prices are published in the afternoon,
-    // sometimes late): say so in the empty part instead of leaving it blank.
-    int endSlot = 0;
-    for (size_t i = 0; i < p->count; i++) {
-        const int e = priceSlot(*p, i) + priceSlots(*p, i);
-        if (e > endSlot) endSlot = e;
-    }
-    if (endSlot <= (int)kMaxPrices - 8) {
-        const char *msg = "nog niet bekend";
-        const int x0 = kChartX + endSlot * slot, room = kChartW - endSlot * slot;
-        if (textWidth(kSmall, msg) > room) msg = "onbekend";
-        if (textWidth(kSmall, msg) <= room)
-            text(fb, kSmall, x0 + (room - textWidth(kSmall, msg)) / 2, zeroY - 12, msg, kDark);
-    }
-    // Baseline and max line.
-    epd_fill_rect(kChartX - 4, zeroY, kChartW + 8, 2, c8(kBlack), fb);
-    dottedHLine(fb, kChartX - 4, yFor(max) - 1, kChartW + 8, kBlack);
-
-    char label[32], euro[24];
-    if (cur >= 0 && p->points[cur].valid) {
-        formatEuro(p->points[cur].price, euro, sizeof euro);
-        snprintf(label, sizeof label, "Nu %s", euro);
-        // Mark the current bar with a small triangle above it.
-        const int cx = kChartX + priceSlot(*p, cur) * slot + (priceSlots(*p, cur) * slot - 2) / 2, ty = yFor(p->points[cur].price) - 16;
-        for (int row = 0; row < 10; row++) epd_draw_hline(cx - (9 - row) / 2 - 1, ty + row, 9 - row + 2, c8(kBlack), fb);
-    } else {
-        snprintf(label, sizeof label, "Nu onbekend");
-    }
-    text(fb, kBodyBold, kChartX, kChartLabelBaseline, label);
-    formatEuro(max, euro, sizeof euro);
-    snprintf(label, sizeof label, "max %s", euro);
-    textRight(fb, kSmall, kChartX + kChartW, kChartLabelBaseline, label, kDark);
-}
-
 void hhmmLocal(int64_t utc, int32_t offset, char *buf, size_t len) {
     int64_t local = utc + offset;
     int minuteOfDay = (int)(((local % 86400) + 86400) % 86400 / 60);
     snprintf(buf, len, "%02d:%02d", minuteOfDay / 60, minuteOfDay % 60);
 }
 
-void drawFooter(uint8_t *fb, const ScreenData &d) {
+// "bijgewerkt: 01:46", after anything that is wrong or old.
+void drawStatus(uint8_t *fb, const ScreenData &d) {
     static const char *const kNames[kSourceCount] = {"afval", "weer", "prijzen", "router"};
-    char line[160] = "";
+    char line[200] = "";
     size_t used = 0;
     if (!d.wifiOk) used += snprintf(line + used, sizeof line - used, "Geen WiFi  \xC2\xB7  ");
     if (d.prices && d.prices->fallback)
@@ -325,40 +327,27 @@ void drawFooter(uint8_t *fb, const ScreenData &d) {
             used += snprintf(line + used, sizeof line - used, "%s van %s  \xC2\xB7  ", kNames[s], hhmm);
         }
     }
-    if (used < sizeof line) snprintf(line + used, sizeof line - used, "bijgewerkt %s", d.updated);
-    if (textWidth(kTiny, line) > EPD_WIDTH - kMargin - kRightX) {
+    if (used < sizeof line) snprintf(line + used, sizeof line - used, "bijgewerkt: %s", d.updated);
+    if (textWidth(kStatus, line) > kStatusRight - kChartX) {
         // Too many problems to list: count them instead.
         int stale = 0;
         for (size_t s = 0; s < kSourceCount; s++) stale += isStale(d.fresh, (Source)s, d.nowUtc);
-        snprintf(line, sizeof line, "%s%d bronnen niet actueel  \xC2\xB7  bijgewerkt %s",
+        snprintf(line, sizeof line, "%s%d bronnen niet actueel  \xC2\xB7  bijgewerkt: %s",
                  d.wifiOk ? "" : "Geen WiFi  \xC2\xB7  ", stale, d.updated);
     }
-    textRight(fb, kTiny, EPD_WIDTH - kMargin, kFooterBaseline, line, kDark);
+    textRight(fb, kStatus, kStatusRight, kStatusBaseline, line);
 }
 
 } // namespace
 
 void renderHome(uint8_t *fb, const ScreenData &d) {
     memset(fb, 0xFF, EPD_WIDTH * EPD_HEIGHT / 2);
-    epd_fill_rect(kDividerX, kMargin, 3, EPD_HEIGHT - 2 * kMargin, c8(kBlack), fb);
     drawAgenda(fb, d);
-    drawBadge(fb, d);
     drawDate(fb, d);
     drawWeather(fb, d);
     drawPrices(fb, d);
-    drawFooter(fb, d);
-}
-
-Box regionBox(Region r) {
-    switch (r) {
-    case kRegionAgenda: return {0, 0, 316, EPD_HEIGHT};                     // left of the divider
-    case kRegionBadge: return {322, 0, 448, kBadgeY + kBadgeH + 4};         // above the date
-    case kRegionDate: return {322, 66, 420, 192};                           // "12 dec" + weekday
-    case kRegionWeather: return {736, 0, EPD_WIDTH - 736, 506};             // icon, temperatures, place
-    case kRegionPrices: return {322, 258, 420, 248};                        // label + chart + hours
-    case kRegionFooter: return {322, 506, EPD_WIDTH - 322, EPD_HEIGHT - 506};
-    }
-    return {0, 0, EPD_WIDTH, EPD_HEIGHT};
+    drawStatus(fb, d);
+    drawBadge(fb, d); // last: it may cover the date or the weather
 }
 
 void renderMessage(uint8_t *fb, const char *title, const char *detail) {

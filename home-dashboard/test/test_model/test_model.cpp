@@ -95,13 +95,13 @@ void test_short_date() {
 void test_format_euro() {
     char buf[24];
     formatEuro(0.254f, buf, sizeof buf);
-    TEST_ASSERT_EQUAL_STRING("\xE2\x82\xAC 0,25", buf);
+    TEST_ASSERT_EQUAL_STRING("\xE2\x82\xAC" "0,25", buf);
     formatEuro(0.0f, buf, sizeof buf);
-    TEST_ASSERT_EQUAL_STRING("\xE2\x82\xAC 0,00", buf);
+    TEST_ASSERT_EQUAL_STRING("\xE2\x82\xAC" "0,00", buf);
     formatEuro(-0.031f, buf, sizeof buf);
-    TEST_ASSERT_EQUAL_STRING("-\xE2\x82\xAC 0,03", buf);
+    TEST_ASSERT_EQUAL_STRING("-\xE2\x82\xAC" "0,03", buf);
     formatEuro(-0.001f, buf, sizeof buf); // rounds to zero: no minus sign
-    TEST_ASSERT_EQUAL_STRING("\xE2\x82\xAC 0,00", buf);
+    TEST_ASSERT_EQUAL_STRING("\xE2\x82\xAC" "0,00", buf);
 }
 
 void test_parse_iso_utc() {

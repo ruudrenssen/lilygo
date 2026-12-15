@@ -20,11 +20,16 @@ gen() { # name size ttf "intervals python list"
     echo "wrote src/fonts/$(echo "$1" | tr 'A-Z' 'a-z').h"
 }
 
-text='[(32, 126), (0xB0, 0xB0), (0xB7, 0xB7), (0x20AC, 0x20AC)]'
-gen Text9 9 Roboto-Regular.ttf "$text"
-gen Text12 12 Roboto-Regular.ttf "$text"
-gen Text12b 12 Roboto-Bold.ttf "$text"
-gen Text16 16 Roboto-Regular.ttf "$text"
-gen Text16b 16 Roboto-Bold.ttf "$text"
-gen Text28 28 Roboto-Regular.ttf "$text"
-gen Digits84 84 RobotoCondensed-Bold.ttf '[(32, 32), (45, 45), (48, 57), (0xB0, 0xB0)]'
+text='[(32, 126), (0xB0, 0xB0), (0xB7, 0xB7), (0x2013, 0x2013), (0x20AC, 0x20AC)]'
+digits='[(32, 32), (45, 45), (48, 57), (0xB0, 0xB0)]'
+# Sizes are points at the panel's ~150 dpi (1 pt = 2.08 px), measured from Rudy's design.
+gen Text6 6 Roboto-Regular.ttf "$text"            # bijgewerkt + status line
+gen Text16 16 Roboto-Regular.ttf "$text"          # messages
+gen Text16b 16 Roboto-Bold.ttf "$text"            # internet badge
+gen Text28 28 Roboto-Regular.ttf "$text"          # messages
+gen Cond8 8 RobotoCondensed-Regular.ttf "$text"   # min/max, chart hours
+gen Cond8b 8 RobotoCondensed-Bold.ttf "$text"     # agenda headings, place
+gen Cond11 11 RobotoCondensed-Regular.ttf "$text" # agenda items, price range
+gen Cond17b 17 RobotoCondensed-Bold.ttf "$text"   # month, current price
+gen Digits52 52 RobotoCondensed-Bold.ttf "$digits" # temperature
+gen Digits78 78 RobotoCondensed-Bold.ttf "$digits" # day of the month
