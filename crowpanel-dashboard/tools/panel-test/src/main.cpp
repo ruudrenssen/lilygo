@@ -38,7 +38,12 @@ public:
         _waitWhileBusy("custom refresh", 1500);
         Serial.printf("mode %c: busy %u ms\n", mode, (unsigned)(millis() - t));
     }
-    void refresh(int16_t x, int16_t y, int16_t w, int16_t h) { refresh(true); }
+    // refresh() is virtual in GxEPD2: the driver's refresh(true) calls this one,
+    // so mode A must go straight to the driver's own here (no loop).
+    void refresh(int16_t x, int16_t y, int16_t w, int16_t h) {
+        if (mode == 'A') return GxEPD2_579_GDEY0579T93::refresh(x, y, w, h);
+        refresh(true);
+    }
 
 private:
     // Whole RAM on both controllers, as the driver sets it before an update.
