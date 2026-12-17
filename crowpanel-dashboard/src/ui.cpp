@@ -298,9 +298,13 @@ void drawPrices(Adafruit_GFX &g, const ScreenData &d) {
         if (s0 + n > (int)kMaxPrices) n = (int)kMaxPrices - s0;
         const int y = yFor(pt.price);
         const int y0 = y < zeroY ? y : zeroY, h = y < zeroY ? zeroY - y : y - zeroY + 1;
+        // Current interval: solid bar. Past: checkered bar. Upcoming: a dot at
+        // the price (2x2 per slot, so an hourly price reads as a short dash).
+        const bool upcoming = cur >= 0 ? (int)i > cur : s0 * 900 + priceStartUtc(*p) > d.nowUtc;
         for (int k = 0; k < n; k++) {
             const int x = kChartX + (s0 + k) * kSlot;
             if ((int)i == cur) g.fillRect(x, y0, kBarW, h, kBlack);
+            else if (upcoming) g.fillRect(x, y > kChartTop ? y - 1 : y, kBarW, 2, kBlack);
             else checkerRect(g, x, y0, kBarW, h);
         }
     }
