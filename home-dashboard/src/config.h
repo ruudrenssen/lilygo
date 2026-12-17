@@ -41,15 +41,15 @@
 #define WAN2_NAME "KPN"
 #endif
 
-// Full screen refresh (and price fetch) interval, in minutes.
+// The board wakes, fetches and redraws every this many minutes, in deep sleep in between.
 #ifndef REFRESH_MINUTES
 #define REFRESH_MINUTES 15
 #endif
 
-// How often to ask the gateway whether both lines are up, in seconds.
-// Checking costs no screen refresh; the screen only redraws on a change.
-#ifndef WAN_POLL_SECONDS
-#define WAN_POLL_SECONDS 120
+// How long a wake may wait for WiFi and the clock before it gives up and
+// sleeps again (showing the saved data), in milliseconds.
+#ifndef WIFI_TIMEOUT_MS
+#define WIFI_TIMEOUT_MS 20000
 #endif
 
 // POSIX TZ string. Default: Amsterdam.
