@@ -10,7 +10,8 @@
 
 namespace home {
 
-constexpr int64_t kRetrySeconds = 10 * 60;
+constexpr int64_t kRetrySeconds = 10 * 60;        // after a failed fetch
+constexpr int64_t kIncompleteRetrySeconds = 3600; // this year's calendar came, next year's didn't
 
 struct Due {
     bool wan, prices, weather, waste;

@@ -85,24 +85,21 @@ int64_t nowMs() {
 
 // ------------------------------------------------------------ WiFi
 
-// Waits up to timeoutMs for WiFi and the clock. WiFi reconnects by itself after that.
-bool connectWifi(uint32_t timeoutMs) {
+// Started once in setup(): WiFi reconnects by itself, and SNTP sets the clock
+// whenever the network is there (also when it comes up later, after a power cut).
+void startWifi() {
+    Serial.printf("[wifi] connecting to %s\n", WIFI_SSID);
+    configTzTime(TIMEZONE, NTP_SERVER);
+    WiFi.mode(WIFI_STA);
+    WiFi.setAutoReconnect(true);
+    WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+}
+
+// Waits up to timeoutMs for WiFi and the clock. Returns whether WiFi is up.
+bool waitForWifi(uint32_t timeoutMs) {
     const uint32_t start = millis();
-    if (!WiFi.isConnected()) {
-        Serial.printf("[wifi] connecting to %s\n", WIFI_SSID);
-        WiFi.mode(WIFI_STA);
-        WiFi.setAutoReconnect(true);
-        WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
-        while (!WiFi.isConnected() && millis() - start < timeoutMs) delay(50);
-        if (!WiFi.isConnected()) {
-            Serial.println("[wifi] no connection");
-            return false;
-        }
-        Serial.printf("[wifi] connected in %u ms, RSSI %d\n", (unsigned)(millis() - start), WiFi.RSSI());
-        configTzTime(TIMEZONE, NTP_SERVER); // SNTP then keeps the clock right
-    }
-    while (!timeValid() && millis() - start < timeoutMs) delay(50);
-    return timeValid();
+    while ((!WiFi.isConnected() || !timeValid()) && millis() - start < timeoutMs) delay(50);
+    return WiFi.isConnected();
 }
 
 // ------------------------------------------------------------ screen
@@ -138,12 +135,13 @@ void redraw(const LocalNow &n, crow::Refresh how) {
 
 // ------------------------------------------------------------ one minute
 
+// Prices, weather and waste, when due. Runs after the redraw, so a slow or
+// unreachable server never delays the minute; new data shows at the next one.
 void fetchDue(const LocalNow &n) {
     const int32_t today = daysFromCivil(n.today);
     const Due due = dueAt(st, n.utc, today, refetchAll);
     refetchAll = false;
     bool waste = false, weather = false, prices = false;
-    if (fetcher.wan(true)) st.fresh.lastOkUtc[(int)Source::Wan] = n.utc;
     if (due.waste) {
         bool complete = false;
         const bool ok = fetcher.waste(n.today, complete);
@@ -158,13 +156,14 @@ void fetchDue(const LocalNow &n) {
         markPrices(st, n.utc, fetcher.prices(n.utc));
         prices = true;
     }
-    Serial.printf("[tick] fetched: wan%s%s%s\n", prices ? " prices" : "", weather ? " weather" : "",
+    if (waste || weather || prices)
+        Serial.printf("[tick] fetched:%s%s%s\n", prices ? " prices" : "", weather ? " weather" : "",
                   waste ? " waste" : "");
 }
 
 void minute(bool button) {
     if (button) refetchAll = true;
-    const bool online = connectWifi(button || !timeValid() ? WIFI_TIMEOUT_MS : 0);
+    const bool online = waitForWifi(!timeValid() ? WIFI_TIMEOUT_MS : 0);
     if (!timeValid()) {
         // No clock yet (first start without WiFi): say so once, keep trying.
         if (!messageShown || button) {
@@ -175,15 +174,38 @@ void minute(bool button) {
         return;
     }
     LocalNow n = localNow();
-    if (online) fetchDue(n);
-    else Serial.println("[tick] no WiFi: showing the last data");
+    // The internet lines first (a quick call to the gateway), so the badge is current.
+    if (online) {
+        if (fetcher.wan(WiFi.isConnected())) st.fresh.lastOkUtc[(int)Source::Wan] = n.utc;
+    } else {
+        Serial.println("[tick] no WiFi: showing the last data");
+    }
+    if (refetchAll && online) fetchDue(n); // start or button: everything first, then draw
 
     n = localNow();
     const int32_t localDayHour = daysFromCivil(n.today) * 24 + n.hour;
     const crow::Refresh how = crow::refreshAt(tick, n.utc, localDayHour, true, button);
-    if (how == crow::Refresh::None) return;
-    redraw(n, how);
-    Serial.printf("[tick] %02d:%02d %s refresh\n", n.hour, n.minute, how == crow::Refresh::Full ? "full" : "partial");
+    if (how != crow::Refresh::None) {
+        redraw(n, how);
+        Serial.printf("[tick] %02d:%02d %s refresh\n", n.hour, n.minute, how == crow::Refresh::Full ? "full" : "partial");
+    }
+    if (online && WiFi.isConnected()) fetchDue(localNow());
+}
+
+// MENU is caught by an interrupt, so a press during a fetch or a refresh isn't lost.
+volatile bool menuPressed = false;
+volatile uint32_t menuAtMs = 0;
+void IRAM_ATTR onMenu() {
+    const uint32_t now = millis();
+    if (now - menuAtMs > 300) menuPressed = true; // debounce
+    menuAtMs = now;
+}
+
+bool takeMenu() {
+    if (!menuPressed) return false;
+    menuPressed = false;
+    Serial.println("[knop] MENU: refresh everything");
+    return true;
 }
 
 // Waits until just after the next whole minute; returns true when MENU was pressed.
@@ -191,17 +213,10 @@ bool waitForNextMinute() {
     const uint32_t start = millis();
     const uint32_t wait = timeValid() ? crow::msToNextMinute(nowMs()) : 60000;
     while (millis() - start < wait) {
-        if (digitalRead(MENU_BUTTON) == LOW) {
-            delay(30); // debounce
-            if (digitalRead(MENU_BUTTON) == LOW) {
-                while (digitalRead(MENU_BUTTON) == LOW) delay(10);
-                Serial.println("[knop] MENU: refresh everything");
-                return true;
-            }
-        }
-        delay(50);
+        if (menuPressed) return takeMenu();
+        delay(20);
     }
-    return false;
+    return takeMenu();
 }
 
 } // namespace
@@ -215,6 +230,7 @@ void setup() {
     resetSavedState(st);
 
     pinMode(MENU_BUTTON, INPUT_PULLUP);
+    attachInterrupt(digitalPinToInterrupt(MENU_BUTTON), onMenu, FALLING);
     pinMode(kPanelPower, OUTPUT);
     digitalWrite(kPanelPower, HIGH);
     delay(10);
@@ -223,6 +239,7 @@ void setup() {
     display.setRotation(0);
 
     showMessage("Verbinden...", WIFI_SSID);
+    startWifi();
     minute(false);
 }
 

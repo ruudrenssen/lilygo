@@ -87,12 +87,15 @@ static void test_due_waste_new_day_failure_waits() {
 
 static void test_due_waste_retry_after_partial() {
     resetSavedState(st);
-    markWaste(st, at(9, 0), kToday, true, false); // next year's part failed
-    TEST_ASSERT_FALSE(dueAt(st, at(9, 9), kToday, false).waste);
-    TEST_ASSERT_TRUE(dueAt(st, at(9, 10), kToday, false).waste);
-    markWaste(st, at(9, 10), kToday, true, true);
-    TEST_ASSERT_FALSE(dueAt(st, at(9, 30), kToday, false).waste);
-    TEST_ASSERT_EQUAL_INT64(at(9, 10), st.fresh.lastOkUtc[(int)Source::Waste]);
+    // Next year's part failed (often: not published yet, all of December). The
+    // always-on CrowPanel would otherwise ask RD4 every 10 minutes for weeks.
+    markWaste(st, at(9, 0), kToday, true, false);
+    TEST_ASSERT_FALSE(dueAt(st, at(9, 10), kToday, false).waste);
+    TEST_ASSERT_FALSE(dueAt(st, at(9, 59), kToday, false).waste);
+    TEST_ASSERT_TRUE(dueAt(st, at(10, 0), kToday, false).waste);
+    markWaste(st, at(10, 0), kToday, true, true);
+    TEST_ASSERT_FALSE(dueAt(st, at(10, 30), kToday, false).waste);
+    TEST_ASSERT_EQUAL_INT64(at(10, 0), st.fresh.lastOkUtc[(int)Source::Waste]);
 }
 
 static void test_saved_state_version_2() {

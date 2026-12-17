@@ -22,7 +22,7 @@ void markWaste(SavedState &st, int64_t nowUtc, int32_t today, bool ok, bool comp
         st.wasteDay = today;
     }
     st.wasteDue = !(ok && complete);
-    st.nextWasteUtc = nowUtc + kRetrySeconds;
+    st.nextWasteUtc = nowUtc + (ok && !complete ? kIncompleteRetrySeconds : kRetrySeconds);
 }
 
 void markWeather(SavedState &st, int64_t nowUtc, bool ok) {
