@@ -1,7 +1,7 @@
 # Home dashboard
 
-An always-on screen for the house on the LilyGo T5 4.7" e-paper board
-(ESP32-S3), in Dutch.
+A screen for the house on the LilyGo T5 4.7" e-paper board (ESP32-S3), in
+Dutch. It runs on a LiPo battery (3.7 V, 2000 mAh) and sleeps between updates.
 
 ![Dashboard preview](docs/preview-normal.png)
 
@@ -21,7 +21,7 @@ An always-on screen for the house on the LilyGo T5 4.7" e-paper board
   dynamisch-tarief.nl is asked again
   every quarter, so its own prices take over as soon as it has them.
 - **Internet badge**, only when something is wrong. It reads the UniFi gateway
-  every 2 minutes and redraws right away when a line goes down or comes back:
+  at every wake, so a line going down shows within 15 minutes:
 
   | Situation | Badge |
   | --- | --- |
@@ -35,12 +35,33 @@ An always-on screen for the house on the LilyGo T5 4.7" e-paper board
 - **Under the date:** only "bijgewerkt: 01:46", when the screen was drawn. Old data
   or a lost WiFi connection show up in the serial log, not on the screen.
 
-The whole screen redraws every 15 minutes (1 minute past the quarter, with new
-prices) and right away when the internet badge changes. Weather is fetched every
-hour, the waste calendar at 0:00 (retried every 10 minutes when it fails). Tap
-the screen or press the button next to the USB port (IO21) to fetch everything
-again. "bijgewerkt: 01:46" under the date says when the screen was
-drawn, after any source whose data is old.
+- **Battery icon**, top right: filled to the charge level, a lightning bolt
+  while charging, full when charged, and an exclamation mark in the last 3%.
+
+  ![Battery icons](docs/preview-battery-icons.png)
+
+## Battery and sleep
+
+The board wakes every 15 minutes (1 minute past the quarter), connects, fetches
+what's due, redraws the whole screen and goes back to deep sleep. Prices and the
+internet lines are fetched every wake, the weather every hour, the waste
+calendar once a day (retried at later wakes when it fails). The last good data
+is kept in the board's RTC memory, so a failed fetch or a wake without WiFi
+still shows it. "bijgewerkt: 01:46" under the date says when the screen was drawn.
+
+Press the button labelled **SENSOP_VN** (IO21) to wake the board and fetch
+everything. Tapping the screen does nothing: the touch chip can't wake the board.
+The other two buttons are REST (restart) and STR_100 (hold while flashing).
+
+- **Charging:** plug in USB; the board's charger chip does the rest and always
+  charges to full. The board can't see the charger's own status (that only goes
+  to the two LEDs), so "charging" and "full" are worked out from how the battery
+  voltage moves between wakes: "charging" shows after it rose at two wakes in a
+  row (up to half an hour after plugging in). The level is accurate to about ±5%.
+- **Empty** (below about 3.3 V at two wakes in a row): the screen says "Batterij leeg" and the board
+  stops waking, so the battery isn't drained further. Charge it and press
+  SENSOP_VN; plugging in USB alone doesn't wake it.
+- **Runtime:** estimated at 3 to 4 weeks on 2000 mAh; not measured yet.
 
 Layout and fonts (Roboto, Roboto Condensed) follow Rudy's design of Dec 2026.
 
@@ -65,12 +86,13 @@ pio device monitor                       # optional: watch the log
 ```
 
 `src/secrets.h` is git-ignored, and the firmware never logs the key or the WiFi
-password. If the upload doesn't start, hold BOOT, press RST, release BOOT, and
-try again.
+password. The board is asleep most of the time, so it may not show up as a USB
+port: press SENSOP_VN just before uploading, or hold STR_100, press REST,
+release STR_100, and try again. The serial log only shows while it is awake.
 
 Settings in `src/config.h` (or `-D` build flags): the RD4 address
 (`RD4_POSTCODE`, `RD4_HOUSE_NUMBER`), `WEATHER_LAT`/`WEATHER_LON`/`WEATHER_PLACE`,
-`WAN1_NAME`/`WAN2_NAME`, `REFRESH_MINUTES`, `WAN_POLL_SECONDS`, `TIMEZONE`.
+`WAN1_NAME`/`WAN2_NAME`, `REFRESH_MINUTES`, `WIFI_TIMEOUT_MS`, `TIMEZONE`.
 
 ## Tests and preview
 
