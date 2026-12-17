@@ -63,3 +63,21 @@ def test_advance_fits_uint8():
     assert all(0 <= g["xAdvance"] <= 255 for g in glyphs)
     assert all(-128 <= g["xOffset"] <= 127 and -128 <= g["yOffset"] <= 127 for g in glyphs)
     assert y_advance <= 255
+
+
+BDF = os.path.join(os.environ.get("BDF_DIR", ""), "helvB14.bdf")
+
+
+@pytest.mark.skipif(not os.path.exists(BDF), reason="set BDF_DIR")
+def test_bdf_glyphs_copied_pixel_for_pixel():
+    from gfxfont import make_font_bdf, read_bdf
+    bitmap, glyphs, y_advance = make_font_bdf(BDF, TEXT)
+    src = read_bdf(BDF)
+    for ch in "Hg€°":
+        cp = ord(ch)
+        g = glyphs[EXTRAS.get(cp, cp) - FIRST]
+        s = src["glyphs"][cp]
+        assert (g["w"], g["h"], g["xAdvance"]) == (s["w"], s["h"], s["dwidth"])
+        assert g["yOffset"] == -(s["h"] + s["yoff"])  # baseline-relative top
+        assert bits(bitmap, g) == s["rows"]
+    assert y_advance == src["ascent"] + src["descent"]

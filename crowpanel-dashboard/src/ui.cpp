@@ -4,15 +4,14 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "fonts/CondB12.h"
-#include "fonts/CondB13.h"
-#include "fonts/CondB24.h"
-#include "fonts/CondB28.h"
-#include "fonts/CondB32.h"
-#include "fonts/CondL13.h"
-#include "fonts/CondL16.h"
 #include "fonts/DigitsB120.h"
 #include "fonts/DigitsB88.h"
+#include "fonts/HelvB14.h"
+#include "fonts/HelvB20.h"
+#include "fonts/HelvB25.h"
+#include "fonts/HelvB34.h"
+#include "fonts/HelvR14.h"
+#include "fonts/HelvR17.h"
 #include "weather_icons.h"
 
 namespace crow {
@@ -24,14 +23,16 @@ using namespace home;
 // Same values as GxEPD_BLACK / GxEPD_WHITE; on a GFXcanvas1 white is bit 1.
 constexpr uint16_t kBlack = 0x0000, kWhite = 0xFFFF;
 
-// Fonts (tools/fonts/make-fonts.sh), each drawn only at the size it was made for.
-const GFXfont *const kFirstDay = &CondB13; // first agenda day
-const GFXfont *const kDay = &CondL13;      // other agenda days, "nog niet bekend"
-const GFXfont *const kItem = &CondB28;     // agenda items
-const GFXfont *const kDate = &CondB24;     // date line, internet badge
-const GFXfont *const kSmall = &CondL16;    // place + min/max, bijgewerkt, price range
-const GFXfont *const kHours = &CondB12;    // chart hours, "+2"
-const GFXfont *const kNow = &CondB32;      // current price, message titles
+// Fonts (tools/fonts/make-fonts.sh). Text: X11 Adobe Helvetica, bitmap fonts
+// drawn by hand for one pixel size each (sharp at small sizes, where outline
+// fonts are not). Only the big digits are rendered from Roboto Condensed.
+const GFXfont *const kFirstDay = &HelvB14; // first agenda day
+const GFXfont *const kDay = &HelvR14;      // other agenda days, "nog niet bekend"
+const GFXfont *const kItem = &HelvB25;     // agenda items
+const GFXfont *const kDate = &HelvB20;     // date line, internet badge
+const GFXfont *const kSmall = &HelvR17;    // place + min/max, bijgewerkt, price range
+const GFXfont *const kHours = &HelvB14;    // chart hours, "+2"
+const GFXfont *const kNow = &HelvB34;      // current price, message titles
 const GFXfont *const kTemp = &DigitsB120;  // digits, '-', ' ' and the degree sign only
 const GFXfont *const kTempSmall = &DigitsB88; // when kTemp doesn't fit (-12°)
 

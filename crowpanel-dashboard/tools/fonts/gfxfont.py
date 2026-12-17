@@ -2,10 +2,16 @@
 """Writes an Adafruit GFXfont header with pure black-and-white glyphs.
 
     gfxfont.py <font.ttf> <Name> <pixels> text|digits > Name.h
+    gfxfont.py <font.bdf> <Name> -        text|digits > Name.h
 
-The font is rendered at exactly <pixels> per em (not points), with FreeType's
-monochrome hinting, so stems land on whole pixels and nothing is gray. Draw it
-at that size only: never scale it.
+A .ttf is rendered at exactly <pixels> per em (not points), with FreeType's
+monochrome hinting, so stems land on whole pixels and nothing is gray. Used for
+the big temperature digits, where that works well.
+
+A .bdf is a bitmap font drawn by hand for one pixel size (the X11 Adobe
+Helvetica fonts, via u8g2's tools/font/bdf): its pixels are copied as they are.
+Used for all text, because outline fonts don't come out clean at small sizes.
+Either way: draw a font at its own size only, never scaled.
 
 Glyphs cover 32..130. 32..126 are ASCII; the few non-ASCII characters the
 dashboard needs sit at 127.. (EXTRAS) and ui.cpp maps UTF-8 onto them.
@@ -56,6 +62,65 @@ def make_font(ttf, px, codepoints):
     return bytes(bitmap), glyphs, y_advance
 
 
+def read_bdf(path):
+    """Parses a BDF file: {'ascent', 'descent', 'glyphs': {cp: {w, h, xoff, yoff, dwidth, rows}}}."""
+    font = {"glyphs": {}}
+    cur, rows, in_bitmap = None, None, False
+    for line in open(path, encoding="latin-1"):
+        p = line.split()
+        if not p:
+            continue
+        key = p[0]
+        if key == "FONT_ASCENT":
+            font["ascent"] = int(p[1])
+        elif key == "FONT_DESCENT":
+            font["descent"] = int(p[1])
+        elif key == "STARTCHAR":
+            cur = {}
+        elif key == "ENCODING":
+            cur["cp"] = int(p[1])
+        elif key == "DWIDTH":
+            cur["dwidth"] = int(p[1])
+        elif key == "BBX":
+            cur["w"], cur["h"], cur["xoff"], cur["yoff"] = map(int, p[1:5])
+        elif key == "BITMAP":
+            in_bitmap, rows = True, []
+        elif key == "ENDCHAR":
+            in_bitmap = False
+            cur["rows"] = rows
+            if cur.get("cp", -1) >= 0:
+                font["glyphs"][cur["cp"]] = cur
+        elif in_bitmap:
+            v = int(key, 16)
+            nbits = len(key) * 4
+            rows.append([(v >> (nbits - 1 - x)) & 1 for x in range(cur["w"])])
+    return font
+
+
+def make_font_bdf(path, codepoints):
+    """Same result as make_font, from a hand-drawn bitmap font."""
+    font = read_bdf(path)
+    wanted = {EXTRAS.get(cp, cp): cp for cp in codepoints}
+    bitmap, glyphs = bytearray(), []
+    for code in range(FIRST, LAST + 1):
+        g = dict(offset=len(bitmap), w=0, h=0, xAdvance=0, xOffset=0, yOffset=0)
+        s = font["glyphs"].get(wanted.get(code, -1))
+        if s:
+            g.update(w=s["w"], h=s["h"], xAdvance=s["dwidth"], xOffset=s["xoff"], yOffset=-(s["h"] + s["yoff"]))
+            acc, n = 0, 0
+            for row in s["rows"]:
+                for on in row:
+                    acc = (acc << 1) | on
+                    n += 1
+                    if n == 8:
+                        bitmap.append(acc)
+                        acc, n = 0, 0
+            if n:
+                bitmap.append(acc << (8 - n))
+        glyphs.append(g)
+    return bytes(bitmap), glyphs, font["ascent"] + font["descent"]
+
+
 def header(name, px, ttf, bitmap, glyphs, y_advance):
     assert len(bitmap) < 65536, "bitmapOffset is 16 bits"
     out = [f"// {name}: {ttf.split('/')[-1]} at {px} px, 1 bit, by tools/fonts/gfxfont.py. Do not edit.",
@@ -72,8 +137,13 @@ def header(name, px, ttf, bitmap, glyphs, y_advance):
 
 
 if __name__ == "__main__":
-    ttf, name, px, kind = sys.argv[1], sys.argv[2], int(sys.argv[3]), sys.argv[4]
-    bm, gl, ya = make_font(ttf, px, TEXT if kind == "text" else DIGITS)
+    ttf, name, px, kind = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
+    cps = TEXT if kind == "text" else DIGITS
+    if ttf.endswith(".bdf"):
+        bm, gl, ya = make_font_bdf(ttf, cps)
+        px = "its own"
+    else:
+        bm, gl, ya = make_font(ttf, int(px), cps)
     for g in gl:
         assert 0 <= g["xAdvance"] <= 255 and -128 <= g["xOffset"] <= 127 and -128 <= g["yOffset"] <= 127, (name, g)
     sys.stdout.write(header(name, px, ttf, bm, gl, ya))

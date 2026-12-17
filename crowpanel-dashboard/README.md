@@ -19,8 +19,10 @@ out in three columns:
 ![Evening before a pickup](docs/preview-evening-before-pickup.png)
 ![Odido offline](docs/preview-odido-offline.png)
 
-All text uses 1-bit Roboto Condensed fonts made at the exact pixel size they are
-shown at, so letters are sharp on a panel without gray.
+All text uses hand-drawn bitmap fonts (X11 Adobe Helvetica, 14 to 34 px), each
+made for exactly the pixel size it is shown at, so even small letters are sharp
+on a panel without gray. Only the big temperature digits are Roboto Condensed.
+The screen is drawn upside down (rotation 180°), as the board hangs.
 
 ## How it runs
 
@@ -66,7 +68,7 @@ line where the panel's two controllers meet (x = 396), and ten flash-free update
 ```sh
 pio test -e native                         # tick logic
 tools/preview/build.sh                     # screen in several situations to tools/preview/out/
-tools/fonts/make-fonts.sh <roboto-ttf-dir> # regenerate src/fonts/ (needs freetype-py)
+tools/fonts/make-fonts.sh <roboto-ttf-dir> <helv-bdf-dir>  # regenerate src/fonts/
 tools/icons/make-icons.sh [size] [line-px] # regenerate src/weather_icons.h (Playwright, Pillow)
 ```
 

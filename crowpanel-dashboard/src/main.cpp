@@ -236,7 +236,7 @@ void setup() {
     delay(10);
     SPI.begin(kSck, -1, kMosi, kCs);
     display.init(0, true, 2, false);
-    display.setRotation(0);
+    display.setRotation(2); // upside down: the board hangs with its USB port on the other side (Rudy)
 
     showMessage("Verbinden...", WIFI_SSID);
     startWifi();
