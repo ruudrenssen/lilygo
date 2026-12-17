@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "epd_driver.h"
+#include "battery.h"
 #include "home_model.h"
 #include "ui.h"
 
@@ -182,5 +183,33 @@ int main(int argc, char **argv) {
 
     ui::renderMessage(fb.data(), "Verbinden...", "WiFi");
     save(fb, dir, "message");
+
+    // Battery icon, top right.
+    struct {
+        BatteryState state;
+        int percent;
+        const char *name;
+    } batteries[] = {{BatteryState::Level, 60, "battery-level-60"},
+                     {BatteryState::Charging, 40, "battery-charging-40"},
+                     {BatteryState::Full, 100, "battery-full"},
+                     {BatteryState::Low, 2, "battery-low"}};
+    parseIsoUtc("2026-12-12T10:00:00+01:00", quarter);
+    makePrices(quarter, kMaxPrices);
+    weather.icon = WeatherIcon::Regen;
+    weather.now = 6.2f;
+    for (auto &b : batteries) {
+        d = base(now);
+        d.battery = {b.state, b.percent};
+        ui::renderHome(fb.data(), d);
+        save(fb, dir, b.name);
+    }
+    d = base(now);
+    d.wan.wan1 = LineState::Down;
+    d.battery = {BatteryState::Level, 60};
+    ui::renderHome(fb.data(), d);
+    save(fb, dir, "battery-odido-offline");
+
+    ui::renderMessage(fb.data(), "Batterij leeg", "Laad op en druk op SENSOP_VN");
+    save(fb, dir, "battery-empty");
     return 0;
 }

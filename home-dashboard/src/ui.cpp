@@ -63,6 +63,8 @@ constexpr int kPriceX = 250, kRangeBaseline = 451, kNowBaseline = 510;
 constexpr int kNoPricesBaseline = 495;
 // Internet badge: top of the right side; it may cover the date or the weather.
 constexpr int kRightX = 346, kBadgeY = 16, kBadgeH = 46;
+// Battery icon, top right: body kBatteryW x kBatteryH plus a 5 px terminal.
+constexpr int kBatteryW = 72, kBatteryH = 36, kBatteryX = 944 - 5 - kBatteryW, kBatteryY = kBadgeY + (kBadgeH - kBatteryH) / 2;
 // "bijgewerkt", centred under the month.
 constexpr int kStatusBaseline = 373;
 
@@ -310,6 +312,55 @@ void drawBadge(uint8_t *fb, const ScreenData &d) {
     text(fb, kBodyBold, kRightX + 66, kBadgeY + 34, msg, fg, bg);
 }
 
+// A lightning bolt around (0, 0), 12 x 20 px at scale 1.
+// `scale` 1 = 20 px high.
+bool inBolt(int x, int y, float scale) {
+    static const int px[] = {-1, 6, 3, 7, -3, -1, -5};
+    static const int py[] = {-10, -10, -3, -3, 10, 2, 2};
+    const float fx = (x + 0.5f) / scale, fy = (y + 0.5f) / scale; // pixel centre
+    bool in = false;
+    for (int i = 0, j = 6; i < 7; j = i++)
+        if ((py[i] > fy) != (py[j] > fy) && fx < (float)(px[j] - px[i]) * (fy - py[i]) / (py[j] - py[i]) + px[i])
+            in = !in;
+    return in;
+}
+
+// Battery icon in the top-right corner: outline with a terminal on the right,
+// filled to the level; a bolt while charging; "!" in the last few percent.
+void drawBattery(uint8_t *fb, const home::BatteryView &b) {
+    using home::BatteryState;
+    if (b.state == BatteryState::None || b.state == BatteryState::Empty) return;
+    const int x = kBatteryX, y = kBatteryY, w = kBatteryW, h = kBatteryH;
+    for (int i = 0; i < 3; i++) epd_draw_rect(x + i, y + i, w - 2 * i, h - 2 * i, c8(kBlack), fb);
+    epd_fill_rect(x + w, y + (h - 14) / 2, 5, 14, c8(kBlack), fb);
+
+    // Fill area: inside the outline with a 2 px gap.
+    const int fx = x + 5, fy = y + 5, fw = w - 10, fh = h - 10;
+    const int cx = x + w / 2, cy = y + h / 2;
+    if (b.state == BatteryState::Low) {
+        epd_fill_rect(cx - 3, fy, 6, fh - 8, c8(kBlack), fb);
+        epd_fill_rect(cx - 3, fy + fh - 5, 6, 5, c8(kBlack), fb);
+        return;
+    }
+    const int pct = b.state == BatteryState::Full ? 100 : (b.percent < 0 ? 0 : b.percent > 100 ? 100 : b.percent);
+    int filled = (fw * pct + 50) / 100;
+    if (pct > home::kLowPercent && filled < 2) filled = 2;
+    if (filled > 0) epd_fill_rect(fx, fy, filled, fh, c8(kBlack), fb);
+
+    if (b.state == BatteryState::Charging) {
+        // Lightning bolt: black, with a 1 px white rim so it reads on the fill too.
+        const float sc = (fh + 2) / 20.0f;
+        auto at = [&](int px, int py) { return inBolt(px - cx, py - cy, sc); };
+        for (int py = fy - 2; py < fy + fh + 2; py++)
+            for (int px = cx - fh; px <= cx + fh; px++) {
+                if (at(px, py)) epd_draw_pixel(px, py, c8(kBlack), fb);
+                else if (at(px - 1, py) || at(px + 1, py) || at(px, py - 1) || at(px, py + 1) ||
+                         at(px - 2, py) || at(px + 2, py))
+                    epd_draw_pixel(px, py, c8(kWhite), fb);
+            }
+    }
+}
+
 // "bijgewerkt: 01:46", centred under the month. Nothing else goes there (Rudy).
 void drawStatus(uint8_t *fb, const ScreenData &d) {
     char line[32];
@@ -326,6 +377,7 @@ void renderHome(uint8_t *fb, const ScreenData &d) {
     drawWeather(fb, d);
     drawPrices(fb, d);
     drawStatus(fb, d);
+    drawBattery(fb, d.battery);
     drawBadge(fb, d); // last: it may cover the date or the weather
 }
 

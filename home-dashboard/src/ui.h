@@ -5,6 +5,7 @@
 
 #include <stdint.h>
 
+#include "battery.h"
 #include "home_model.h"
 
 namespace ui {
@@ -24,6 +25,7 @@ struct ScreenData {
     const char *place = "Kerkrade";
     const char *wan1Name = "Odido";
     const char *wan2Name = "KPN";
+    home::BatteryView battery = {home::BatteryState::None, 0}; // icon top right
 };
 
 void renderHome(uint8_t *fb, const ScreenData &);

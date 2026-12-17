@@ -15,7 +15,7 @@ mkdir -p "$out"
 cc -c -O1 -w -include stdlib.h -I"$here/shim" -I"$epd/src" "$epd/src/font.c" -o "$out/font.o"
 cc -c -O1 -I"$here/shim" -I"$epd/src" "$here/shim/epd_host.c" -o "$out/epd_host.o"
 c++ -std=gnu++17 -O1 -Wall -I"$here/shim" -I"$epd/src" -I"$root/src" -I"$root/lib/homemodel" -I"$ajson" \
-    "$here/preview.cpp" "$root/src/ui.cpp" "$root/lib/homemodel/home_model.cpp" \
+    "$here/preview.cpp" "$root/src/ui.cpp" "$root/lib/homemodel/home_model.cpp" "$root/lib/homemodel/battery.cpp" \
     "$out/font.o" "$out/epd_host.o" -lz -o "$out/preview"
 "$out/preview" "$out"
 if python3 -c "import PIL" 2>/dev/null; then
