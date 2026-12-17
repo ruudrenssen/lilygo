@@ -6,8 +6,11 @@ Dutch. It runs on a LiPo battery (3.7 V, 2000 mAh) and sleeps between updates.
 ![Dashboard preview](docs/preview-normal.png)
 
 - **Left:** the next days with a waste pickup (RD4), for example "VANDAAG Papier",
-  "DONDERDAG Restafval". Today's pickup is in a black box. From 18:00 today's
-  pickup drops off and "MORGEN" leads, because that's when the bin goes out.
+  "DONDERDAG Restafval". The coming pickup is in a black box from 18:00 the
+  evening before (as "MORGEN", when the bin goes out) until 13:00 on the day
+  itself. At 18:00 on the day the pickup drops off the list.
+
+  ![Evening before a pickup](docs/preview-evening-before-pickup.png)
 - **Date**: the day in big digits and the month.
 - **Weather** in Kerkrade from Open-Meteo: an icon for the next 4 hours, the current
   temperature, and today's min/max.

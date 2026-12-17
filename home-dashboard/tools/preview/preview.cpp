@@ -159,6 +159,29 @@ int main(int argc, char **argv) {
     ui::renderHome(fb.data(), d);
     save(fb, dir, "evening");
 
+    // 14:00 on a pickup day: today's pickup is still listed, without the box.
+    int64_t afternoon;
+    parseIsoUtc("2026-12-12T14:05:00+01:00", afternoon);
+    parseIsoUtc("2026-12-12T14:00:00+01:00", quarter);
+    makePrices(quarter, kMaxPrices);
+    d = base(afternoon);
+    d.hour = 14;
+    snprintf(d.updated, sizeof d.updated, "14:05");
+    ui::renderHome(fb.data(), d);
+    save(fb, dir, "afternoon");
+
+    // 19:00 the evening before a pickup: tomorrow's pickup is boxed.
+    int64_t eveBefore;
+    parseIsoUtc("2026-12-15T19:05:00+01:00", eveBefore);
+    parseIsoUtc("2026-12-15T19:00:00+01:00", quarter);
+    makePrices(quarter, kMaxPrices);
+    d = base(eveBefore);
+    d.today = {2026, 12, 15};
+    d.hour = 19;
+    snprintf(d.updated, sizeof d.updated, "19:05");
+    ui::renderHome(fb.data(), d);
+    save(fb, dir, "evening-before-pickup");
+
     d.fresh.lastOkUtc[(int)Source::Weather] = evening - 5 * 3600;
     d.wifiOk = false;
     weather.icon = WeatherIcon::Onweer;

@@ -73,6 +73,11 @@ void carryOverYear(const Agenda &from, Agenda &into, int year);
 // The next days with events, starting today (or tomorrow from 18:00 on).
 size_t selectDays(const Agenda &, Ymd today, int hour, AgendaDay *out, size_t maxDays);
 
+// A pickup day is drawn in a black box from kHighlightFromHour the evening
+// before (when the bin goes out) until kHighlightUntilHour on the day itself.
+constexpr int kHighlightFromHour = 18, kHighlightUntilHour = 13;
+bool highlightDay(Ymd day, Ymd today, int hour);
+
 // ---------------------------------------------------------------- prices
 
 struct PricePoint {
