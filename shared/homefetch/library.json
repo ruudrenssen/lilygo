@@ -1,0 +1,6 @@
+{
+  "name": "homefetch",
+  "description": "Fetches the home dashboard's data (RD4, Open-Meteo, dynamisch-tarief.nl, EnergyZero, UniFi) over WiFi",
+  "platforms": "espressif32",
+  "frameworks": "arduino"
+}
