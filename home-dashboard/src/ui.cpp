@@ -45,7 +45,8 @@ const GFXfont *const kBodyBold = &Text16b;
 const GFXfont *const kLarge = &Text28;
 
 // Layout, measured from Rudy's design (15 Dec 2026), in panel pixels.
-// Left column: agenda, one day per 100 px row; today's row is a black box.
+// Left column: agenda, one day per 100 px row; the coming pickup is a black box
+// from 18:00 the evening before until 13:00 on the day (home::highlightDay).
 constexpr int kAgendaX = 17, kAgendaRight = 233, kAgendaFirstHeading = 52, kAgendaPitch = 100;
 constexpr int kAgendaItemOffset = 49, kAgendaDividerOffset = 65, kAgendaRows = 5;
 // Date, centred.
@@ -169,9 +170,9 @@ void drawAgenda(uint8_t *fb, const ScreenData &d) {
     for (size_t i = 0; i < n; i++) {
         const AgendaDay &day = days[i];
         const int hb = kAgendaFirstHeading + kAgendaPitch * (int)i;
-        const bool today = sameDay(day.day, d.today);
-        const uint8_t fg = today ? kWhite : kBlack, bg = today ? kBlack : kWhite;
-        if (today) epd_fill_rect(0, hb - kAgendaFirstHeading, kAgendaRight, kAgendaDividerOffset + kAgendaFirstHeading + 1, c8(kBlack), fb);
+        const bool boxed = highlightDay(day.day, d.today, d.hour);
+        const uint8_t fg = boxed ? kWhite : kBlack, bg = boxed ? kBlack : kWhite;
+        if (boxed) epd_fill_rect(0, hb - kAgendaFirstHeading, kAgendaRight, kAgendaDividerOffset + kAgendaFirstHeading + 1, c8(kBlack), fb);
         char heading[40], line[160];
         dayHeading(day.day, d.today, heading, sizeof heading);
         upper(heading);
@@ -183,7 +184,7 @@ void drawAgenda(uint8_t *fb, const ScreenData &d) {
             snprintf(extra, sizeof extra, "+%u", (unsigned)more);
             text(fb, kHours, end + 6, hb + kAgendaItemOffset, extra, fg, bg);
         }
-        if (i + 1 < n && !today) epd_fill_rect(kAgendaX, hb + kAgendaDividerOffset, kAgendaRight - kAgendaX, 1, c8(kBlack), fb);
+        if (i + 1 < n && !boxed) epd_fill_rect(kAgendaX, hb + kAgendaDividerOffset, kAgendaRight - kAgendaX, 1, c8(kBlack), fb);
     }
 }
 

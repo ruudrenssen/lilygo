@@ -182,6 +182,11 @@ size_t selectDays(const Agenda &a, Ymd today, int hour, AgendaDay *out, size_t m
     return n;
 }
 
+bool highlightDay(Ymd day, Ymd today, int hour) {
+    const int32_t ahead = daysFromCivil(day) - daysFromCivil(today);
+    return (ahead == 0 && hour < kHighlightUntilHour) || (ahead == 1 && hour >= kHighlightFromHour);
+}
+
 // ---------------------------------------------------------------- prices
 
 bool parsePrices(JsonVariantConst doc, PriceSeries &out) {

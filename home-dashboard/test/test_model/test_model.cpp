@@ -192,6 +192,19 @@ void test_select_days() {
     TEST_ASSERT_EQUAL_size_t(2, n);
 }
 
+void test_highlight_day() {
+    const Ymd pickup{2026, 12, 16}; // Wednesday
+    TEST_ASSERT_FALSE(highlightDay(pickup, {2026, 12, 15}, 17)); // Tuesday 17:59
+    TEST_ASSERT_TRUE(highlightDay(pickup, {2026, 12, 15}, 18));  // Tuesday 18:00
+    TEST_ASSERT_TRUE(highlightDay(pickup, {2026, 12, 15}, 23));
+    TEST_ASSERT_TRUE(highlightDay(pickup, {2026, 12, 16}, 0));
+    TEST_ASSERT_TRUE(highlightDay(pickup, {2026, 12, 16}, 12)); // Wednesday 12:59
+    TEST_ASSERT_FALSE(highlightDay(pickup, {2026, 12, 16}, 13)); // Wednesday 13:00
+    TEST_ASSERT_FALSE(highlightDay(pickup, {2026, 12, 16}, 17));
+    TEST_ASSERT_FALSE(highlightDay(pickup, {2026, 12, 14}, 20)); // two days before
+    TEST_ASSERT_TRUE(highlightDay({2027, 1, 1}, {2026, 12, 31}, 19)); // across the year
+}
+
 void test_select_days_year_rollover() {
     static Agenda a;
     a.clear();
@@ -506,6 +519,7 @@ int main(int, char **) {
     RUN_TEST(test_waste_labels);
     RUN_TEST(test_parse_rd4_failure);
     RUN_TEST(test_select_days);
+    RUN_TEST(test_highlight_day);
     RUN_TEST(test_select_days_year_rollover);
     RUN_TEST(test_carry_over_year);
     RUN_TEST(test_parse_prices_fixture);
