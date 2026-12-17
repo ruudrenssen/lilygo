@@ -23,7 +23,7 @@ knows when to charge it.
   - **last 3%**: empty outline with an exclamation mark;
   - **empty**: see "Running out" below.
 - Keep showing the last good data when a source fails, as today.
-- The side button (IO21) wakes the board early and refetches everything
+- The button labelled SENSOP_VN (IO21; the other two are REST and STR_100) wakes the board early and refetches everything
   ("refresh now").
 
 ## Non-goals
@@ -57,7 +57,7 @@ knows when to charge it.
   reads about 0.
 - Deep sleep wipes RAM and PSRAM. Only RTC memory (8 KB) survives.
   `Agenda` (320 events, ~12 KB) does not fit as is.
-- Only RTC GPIOs (0–21) can wake deep sleep. The button (IO21) can; the touch
+- Only RTC GPIOs (0–21) can wake deep sleep. The SENSOP_VN button (IO21) can; the touch
   interrupt (IO47) can't, so a tap no longer refreshes.
 - On wake the board boots from `setup()`; WiFi connect + NTP happen every wake.
 
