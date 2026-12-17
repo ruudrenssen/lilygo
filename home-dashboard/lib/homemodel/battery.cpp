@@ -42,13 +42,23 @@ BatteryView batteryView(const BatteryHistory &h, BatteryState previous) {
     const float v0 = h.count ? h.volts[0] : 0;
     const int pct = batteryPercent(v0);
     if (v0 < kNoBatteryVolts) return {BatteryState::None, 0};
-    if (v0 < kEmptyVolts) return {BatteryState::Empty, 0};
+    if (v0 < kEmptyVolts) {
+        // Stop waking only when the previous wake was also a battery near the cut-off:
+        // one sagging reading, or a charger without a battery, must not do it.
+        const bool confirmed = h.count >= 2 && h.volts[1] >= kNoBatteryVolts && h.volts[1] < kEmptyConfirmVolts;
+        return {confirmed ? BatteryState::Empty : BatteryState::Low, 0};
+    }
     if (h.count >= 2) {
         const float v1 = h.volts[1];
-        const bool steady = v0 >= v1 - kSteadyVolts;
-        if (v0 >= kFullVolts && steady) return {BatteryState::Full, 100};
-        if (v0 - v1 >= kRiseVolts || (previous == BatteryState::Charging && steady))
-            return {BatteryState::Charging, pct};
+        if (v0 >= kFullVolts && v0 >= v1 - kSteadyVolts) return {BatteryState::Full, 100};
+    }
+    if (h.count >= 3) {
+        // Charging: rose at two wakes in a row; it stays so while it keeps rising
+        // over the last two intervals. One wobble on battery can do neither.
+        const float v1 = h.volts[1], v2 = h.volts[2];
+        const bool starts = v0 > v1 && v1 > v2 && v0 - v2 >= kRiseVolts;
+        const bool keeps = previous == BatteryState::Charging && v0 > v2;
+        if (starts || keeps) return {BatteryState::Charging, pct};
     }
     if (pct <= kLowPercent) return {BatteryState::Low, pct};
     return {BatteryState::Level, pct};

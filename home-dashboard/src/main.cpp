@@ -317,7 +317,7 @@ void sleepTouch() {
     Wire.begin(BOARD_SDA, BOARD_SCL);
     pinMode(TOUCH_INT, OUTPUT);
     digitalWrite(TOUCH_INT, HIGH); // wakes it if it was asleep
-    delay(10);
+    delay(50);
     // The reset pin is hard-wired, so the address can't be chosen: probe both.
     uint8_t addr = 0;
     for (uint8_t a : {0x14, 0x5D}) {
@@ -326,11 +326,12 @@ void sleepTouch() {
     }
     TouchDrvGT911 touch;
     touch.setPins(-1, TOUCH_INT);
-    if (!addr || !touch.begin(Wire, addr, BOARD_SDA, BOARD_SCL)) {
+    if (addr && touch.begin(Wire, addr, BOARD_SDA, BOARD_SCL)) {
+        touch.sleep(); // drives IO47 low and sends the sleep command
+    } else {
         Serial.println("[touch] GT911 not found");
-        return;
+        digitalWrite(TOUCH_INT, LOW); // at least don't leave its interrupt line high
     }
-    touch.sleep(); // drives IO47 low and sends the sleep command
     gpio_hold_en((gpio_num_t)TOUCH_INT);
     gpio_deep_sleep_hold_en();
 }
@@ -391,6 +392,14 @@ void setup() {
     }
     epd_init();
     pinMode(BUTTON_1, INPUT_PULLUP);
+    sleepTouch(); // first, so no path leaves the touch chip awake
+
+    if (esp_reset_reason() == ESP_RST_BROWNOUT) {
+        // The cell couldn't carry the WiFi load: rest one interval without WiFi
+        // instead of rebooting straight back into it.
+        Serial.println("[batterij] brownout, skipping this update");
+        sleepNow(REFRESH_MINUTES * 60, true);
+    }
 
     pushReading(st.battery, readBatteryVolts());
     const BatteryView battery = batteryView(st.battery, st.shownBattery);
@@ -402,7 +411,6 @@ void setup() {
     }
 
     if (cold) showMessage("Verbinden...", WIFI_SSID);
-    sleepTouch();
 
     if (!connectWifi() || !timeValid()) {
         const bool haveData = st.fresh.lastOkUtc[(int)Source::Prices] || st.fresh.lastOkUtc[(int)Source::Weather] ||

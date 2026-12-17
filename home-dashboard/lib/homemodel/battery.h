@@ -10,9 +10,10 @@
 namespace home {
 
 constexpr float kNoBatteryVolts = 1.0f;  // below this: no battery fitted
-constexpr float kEmptyVolts = 3.30f;     // below this: stop waking
+constexpr float kEmptyVolts = 3.30f;     // below this twice in a row: stop waking
+constexpr float kEmptyConfirmVolts = 3.35f; // the previous reading must be below this too
 constexpr float kFullVolts = 4.15f;      // at or above, and steady: full
-constexpr float kRiseVolts = 0.015f;     // rise between wakes that means charging
+constexpr float kRiseVolts = 0.015f;     // rise over two wakes (each one up) that means charging
 constexpr float kSteadyVolts = 0.010f;   // drop still counted as steady (ADC noise)
 constexpr int kLowPercent = 3;           // at or below: empty icon with "!"
 

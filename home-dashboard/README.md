@@ -56,8 +56,9 @@ The other two buttons are REST (restart) and STR_100 (hold while flashing).
 - **Charging:** plug in USB; the board's charger chip does the rest and always
   charges to full. The board can't see the charger's own status (that only goes
   to the two LEDs), so "charging" and "full" are worked out from how the battery
-  voltage moves between wakes; the level is accurate to about ±5%.
-- **Empty** (below about 3.3 V): the screen says "Batterij leeg" and the board
+  voltage moves between wakes: "charging" shows after it rose at two wakes in a
+  row (up to half an hour after plugging in). The level is accurate to about ±5%.
+- **Empty** (below about 3.3 V at two wakes in a row): the screen says "Batterij leeg" and the board
   stops waking, so the battery isn't drained further. Charge it and press
   SENSOP_VN; plugging in USB alone doesn't wake it.
 - **Runtime:** estimated at 3 to 4 weeks on 2000 mAh; not measured yet.

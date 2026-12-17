@@ -31,7 +31,14 @@ static void test_battery_none() {
 }
 
 static void test_battery_empty() {
-    TEST_ASSERT_EQUAL((int)BatteryState::Empty, (int)batteryView(history(3.25f), BatteryState::Level).state);
+    TEST_ASSERT_EQUAL((int)BatteryState::Empty, (int)batteryView(history(3.25f, 3.30f), BatteryState::Low).state);
+}
+
+// One low reading (a sag, or a charger without a battery) is not enough to stop waking.
+static void test_battery_empty_needs_two_low_readings() {
+    TEST_ASSERT_EQUAL((int)BatteryState::Low, (int)batteryView(history(3.25f), BatteryState::None).state);
+    TEST_ASSERT_EQUAL((int)BatteryState::Low, (int)batteryView(history(3.25f, 3.60f), BatteryState::Level).state);
+    TEST_ASSERT_EQUAL((int)BatteryState::Low, (int)batteryView(history(3.25f, 0.05f), BatteryState::None).state);
 }
 
 static void test_battery_low() {
@@ -47,11 +54,27 @@ static void test_battery_level() {
 }
 
 static void test_battery_charging() {
+    // Two rises in a row.
     TEST_ASSERT_EQUAL((int)BatteryState::Charging,
+                      (int)batteryView(history(3.90f, 3.87f, 3.84f), BatteryState::Level).state);
+    // One rise is not enough.
+    TEST_ASSERT_EQUAL((int)BatteryState::Level,
                       (int)batteryView(history(3.90f, 3.87f), BatteryState::Level).state);
     // A slow rise keeps it charging once it was.
     TEST_ASSERT_EQUAL((int)BatteryState::Charging,
-                      (int)batteryView(history(3.905f, 3.90f), BatteryState::Charging).state);
+                      (int)batteryView(history(3.905f, 3.90f, 3.895f), BatteryState::Charging).state);
+}
+
+// A single upward wobble on battery must not start "charging".
+static void test_battery_wobble_does_not_start_charging() {
+    TEST_ASSERT_EQUAL((int)BatteryState::Level,
+                      (int)batteryView(history(3.87f, 3.85f, 3.858f), BatteryState::Level).state);
+}
+
+// Once charging, a flat or falling voltage over two wakes ends it (back on battery).
+static void test_battery_charging_latch_releases() {
+    TEST_ASSERT_EQUAL((int)BatteryState::Level,
+                      (int)batteryView(history(3.851f, 3.86f, 3.852f), BatteryState::Charging).state);
 }
 
 static void test_battery_full() {
@@ -91,6 +114,9 @@ int main() {
     RUN_TEST(test_percent_table);
     RUN_TEST(test_battery_none);
     RUN_TEST(test_battery_empty);
+    RUN_TEST(test_battery_empty_needs_two_low_readings);
+    RUN_TEST(test_battery_wobble_does_not_start_charging);
+    RUN_TEST(test_battery_charging_latch_releases);
     RUN_TEST(test_battery_low);
     RUN_TEST(test_battery_level);
     RUN_TEST(test_battery_charging);
