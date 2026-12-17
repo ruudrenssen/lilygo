@@ -23,8 +23,8 @@ must be sharp on a panel that has no grays.
   middle two), see Layout below.
 - Crisp text: every font is a 1-bit bitmap font generated at exactly the pixel size
   it is drawn at. Never scaled, never anti-aliased.
-- Deep sleep, wake every 15 minutes (1 minute past the quarter), full redraw, as on
-  the LilyGo. Runs on USB first (Rudy); a battery later needs no firmware change.
+- Screen refreshes every minute (Rudy, 17 Dec). Runs on USB first (Rudy), so the
+  board stays awake with WiFi on; no deep sleep for now.
 - The fetch-and-decide code is shared with `home-dashboard/`, so a fix to a data
   source lands on both boards (Rudy picked this approach).
 
@@ -32,7 +32,9 @@ must be sharp on a panel that has no grays.
 
 - Battery icon or "battery empty" screen. Elecrow says the board can't read its
   battery voltage (forum, Jan 2025). Not without a hardware mod.
-- Partial refresh. One full refresh every 15 min, like the LilyGo.
+- Battery operation. A minute cycle needs WiFi and the board awake, which a battery
+  can't carry for long. Going on a battery later means a deep-sleep mode with a
+  longer interval (the LilyGo cycle, behind a setting); not built now.
 - Touch, the rotary switch or menus. One button wakes and refreshes, nothing else.
 - Changing what the LilyGo screen shows or how it behaves.
 
@@ -104,8 +106,8 @@ crowpanel-dashboard/
 - `homefetch` must not include either project's `config.h`. Settings it needs
   (RD4 address, weather location, UniFi host, API key) come in as a struct the
   project's `main.cpp` fills from its own `config.h`/`secrets.h`.
-- `homefetch` works on `home::SavedState`, which keeps its LilyGo battery fields;
-  the CrowPanel leaves them at their defaults.
+- `homefetch` works on `home::SavedState`, which keeps its LilyGo battery and sleep
+  fields; the CrowPanel holds it in RAM and leaves those at their defaults.
 - Host tests stay where they are (`home-dashboard/test`), pointed at the shared
   folder. Both projects' `env:native` can run them.
 
@@ -169,13 +171,20 @@ Rudy reviews preview PNGs before the dashboard firmware is flashed.
 
 ## Behaviour
 
-Same cycle as the LilyGo minus the battery:
-- Wake every `REFRESH_MINUTES` (15), 1 minute past the quarter; WAN and prices
-  every wake, weather hourly, waste daily with retries; last good data in RTC memory.
-- **MENU button (IO2)** wakes the board and refetches everything (Claude's pick of
+Always on (USB), one tick per minute on the minute (Rudy):
+- **Every minute:** read the UniFi health (the badge can show within a minute),
+  redraw the screen with a **partial refresh** (no black flash; "bijgewerkt"
+  changes every minute).
+- **Fetching** stays as on the LilyGo, so the APIs aren't asked more than needed:
+  prices every quarter (1 minute past), weather hourly, waste daily with retries.
+  Last good data stays in RAM; reconnect WiFi when it drops.
+- **Full refresh** (short flash) once an hour on the hour, to clear the ghosting
+  partial refreshes leave behind (Claude's call; GxEPD2 can't partial-refresh
+  forever on SSD1683).
+- **MENU button (IO2):** refetch everything and do a full refresh (Claude's pick of
   the five buttons; README says which).
-- Full refresh each wake, then GxEPD2 `hibernate()`, IO7 LOW, deep sleep.
-- Brownout guard kept (cheap, useful once on a battery).
+- The partial refresh needs the panel to keep its previous image, so the panel is
+  never powered off (IO7 stays HIGH) between ticks.
 
 ## Verification
 
@@ -190,7 +199,7 @@ Same cycle as the LilyGo minus the battery:
   LilyGo previews (normal, evening before pickup, no prices, EnergyZero fallback,
   short prices, Odido offline, KPN offline). Rudy approves these.
 - Board: both projects compile (Rudy's Mac). Rudy flashes the CrowPanel and checks
-  the panel, the button and the 15-minute cycle, and flashes the LilyGo once to
+  the panel, the button, the minute ticks and the hourly full refresh, and flashes the LilyGo once to
   check one wake cycle after the code move.
 
 ## Left to the builder
