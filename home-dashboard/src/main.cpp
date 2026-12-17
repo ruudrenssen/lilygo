@@ -30,7 +30,8 @@
 #include "config.h"
 #include "epd_driver.h"
 #include "home_model.h"
-#include "http_fetch.h"
+#include "fetch.h"
+#include "schedule.h"
 #include "sleep_state.h"
 #include "ui.h"
 #include "utilities.h"
@@ -50,11 +51,9 @@ using namespace home;
 uint8_t *framebuffer = nullptr;
 SavedState st; // working copy in RAM
 
-// Two agendas so a failed or partial RD4 fetch never wipes the shown one.
-Agenda agendaA, agendaB;
-Agenda *agenda = &agendaA;
-
-constexpr int64_t kRetrySeconds = 10 * 60;
+const FetchConfig fetchConfig = {RD4_POSTCODE, RD4_HOUSE_NUMBER, RD4_HOUSE_EXT, WEATHER_LAT, WEATHER_LON,
+                                 WEATHER_ICON_HOURS, UNIFI_HOST, UNIFI_API_KEY};
+Fetcher fetcher(fetchConfig, st);
 
 // ------------------------------------------------------------ time
 
@@ -82,9 +81,6 @@ LocalNow localAt(time_t t) {
 
 LocalNow localNow() { return localAt(time(nullptr)); }
 
-// Start of the next local hour.
-int64_t nextHour(const LocalNow &n) { return n.utc + (60 - n.minute) * 60 - (n.utc % 60); }
-
 // ------------------------------------------------------------ WiFi
 
 // Connects and syncs the clock, giving up after WIFI_TIMEOUT_MS.
@@ -105,156 +101,6 @@ bool connectWifi() {
     const uint32_t ntpStart = millis();
     const uint32_t ntpLimit = timeValid() ? 3000 : WIFI_TIMEOUT_MS;
     while (sntp_get_sync_status() != SNTP_SYNC_STATUS_COMPLETED && millis() - ntpStart < ntpLimit) delay(50);
-    return true;
-}
-
-// ------------------------------------------------------------ fetching
-
-// Returns true when this year's calendar was fetched. `complete` is false when
-// next year's part failed (then the pickups already known for it are kept).
-bool fetchWaste(const LocalNow &n, bool &complete) {
-    complete = true;
-    char postcode[16];
-    snprintf(postcode, sizeof postcode, "%s", RD4_POSTCODE);
-    for (char *p = postcode; *p; p++)
-        if (*p == ' ') *p = '+';
-
-    JsonDocument filter;
-    filter["success"] = true;
-    filter["data"]["items"][0][0]["type"] = true;
-    filter["data"]["items"][0][0]["date"] = true;
-
-    Agenda *next = agenda == &agendaA ? &agendaB : &agendaA;
-    next->clear();
-    // From December on, January's pickups are in next year's calendar.
-    const int years = n.today.m == 12 ? 2 : 1;
-    for (int i = 0; i < years; i++) {
-        char url[256];
-        snprintf(url, sizeof url,
-                 "https://data.rd4.nl/api/v1/waste-calendar?postal_code=%s&house_number=%s"
-                 "&house_number_extension=%s&year=%d",
-                 postcode, RD4_HOUSE_NUMBER, RD4_HOUSE_EXT, n.today.y + i);
-        JsonDocument doc;
-        char err[64];
-        bool ok = httpGetJson(url, nullptr, doc, &filter, err, sizeof err);
-        if (!ok) Serial.printf("[afval] %d failed: %s\n", n.today.y + i, err);
-        else if (!(ok = parseRd4(doc.as<JsonVariantConst>(), *next)))
-            Serial.printf("[afval] %d: no calendar in response\n", n.today.y + i);
-        if (!ok) {
-            if (i == 0) return false;
-            // Next year's calendar may not be published yet, or this was a hiccup:
-            // keep what we already knew about it, and try again later.
-            carryOverYear(*agenda, *next, n.today.y + i);
-            complete = false;
-        }
-    }
-    agenda = next;
-    Serial.printf("[afval] ok: %u pickups\n", (unsigned)agenda->count);
-    return true;
-}
-
-// Today's min/max (daily[0]); the icon from the next WEATHER_ICON_HOURS hours.
-// forecast_hours starts with the hour already under way, so ask for one more to
-// still cover a full 4 hours ahead; forecast_days=2 lets them run past midnight.
-bool fetchWeather() {
-    char url[320];
-    snprintf(url, sizeof url,
-             "https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f"
-             "&current=temperature_2m,weather_code"
-             "&hourly=weather_code&forecast_hours=%d"
-             "&daily=weather_code,temperature_2m_max,temperature_2m_min"
-             "&timezone=Europe%%2FAmsterdam&forecast_days=2",
-             (double)WEATHER_LAT, (double)WEATHER_LON, WEATHER_ICON_HOURS + 1);
-    JsonDocument doc;
-    char err[64];
-    Weather w;
-    if (!httpGetJson(url, nullptr, doc, nullptr, err, sizeof err)) {
-        Serial.printf("[weer] failed: %s\n", err);
-        return false;
-    }
-    if (!parseWeather(doc.as<JsonVariantConst>(), w)) {
-        Serial.println("[weer] failed: unexpected response");
-        return false;
-    }
-    st.weather = w;
-    Serial.printf("[weer] ok: %.1f C\n", st.weather.now);
-    return true;
-}
-
-// EnergyZero hourly market prices, from the hour under way, for the fallback.
-bool fetchEnergyZero(int64_t nowUtc, PriceSeries &ez) {
-    time_t from = (time_t)(nowUtc - nowUtc % 3600), till = from + (kPriceHours + 1) * 3600;
-    struct tm a, b;
-    gmtime_r(&from, &a);
-    gmtime_r(&till, &b);
-    char url[256];
-    snprintf(url, sizeof url,
-             "https://api.energyzero.nl/v1/energyprices?fromDate=%04d-%02d-%02dT%02d:00:00.000Z"
-             "&tillDate=%04d-%02d-%02dT%02d:00:00.000Z&interval=4&usageType=1&inclBtw=false",
-             a.tm_year + 1900, a.tm_mon + 1, a.tm_mday, a.tm_hour, b.tm_year + 1900, b.tm_mon + 1, b.tm_mday,
-             b.tm_hour);
-    JsonDocument doc;
-    char err[64];
-    // EnergyZero refuses HTTP/1.0 with 426 Upgrade Required; its reply is ~2 KB.
-    if (!httpGetJson(url, nullptr, doc, nullptr, err, sizeof err, true)) {
-        Serial.printf("[prijzen] EnergyZero failed: %s\n", err);
-        return false;
-    }
-    return parseEnergyZero(doc.as<JsonVariantConst>(), st.costs, ez);
-}
-
-// dynamisch-tarief.nl first; whatever it lacks of the next kPriceHours hours comes from
-// EnergyZero. It is asked again every quarter, so its own prices replace the
-// fallback as soon as it has them.
-bool fetchPrices(int64_t nowUtc) {
-    PriceSeries p;
-    {
-        JsonDocument doc;
-        char err[64];
-        char url[96];
-        snprintf(url, sizeof url, "https://www.dynamisch-tarief.nl/api/stroom/kwartierprijzen?uren=%d", kPriceHours);
-        if (!httpGetJson(url, nullptr, doc, nullptr, err, sizeof err)) {
-            Serial.printf("[prijzen] failed: %s\n", err);
-        } else if (!parsePrices(doc.as<JsonVariantConst>(), p)) {
-            Serial.println("[prijzen] failed: unexpected response");
-        } else {
-            learnCosts(doc.as<JsonVariantConst>(), st.costs);
-        }
-    }
-    size_t own = p.count;
-    if (own < kMaxPrices) {
-        PriceSeries ez;
-        if (fetchEnergyZero(nowUtc, ez)) fillPriceGap(p, ez, nowUtc);
-    }
-    if (p.count == 0) return false;
-    st.prices = p;
-    Serial.printf("[prijzen] ok: %u intervals, %u from EnergyZero\n", (unsigned)own,
-                  (unsigned)(st.prices.count - own));
-    return true;
-}
-
-bool fetchWan() {
-    char url[128];
-    snprintf(url, sizeof url, "https://%s/proxy/network/api/s/default/stat/health", UNIFI_HOST);
-    JsonDocument filter;
-    filter["data"][0]["subsystem"] = true;
-    filter["data"][0]["uptime_stats"]["WAN"]["alerting_monitors"][0]["health"] = true;
-    filter["data"][0]["uptime_stats"]["WAN2"]["alerting_monitors"][0]["health"] = true;
-    JsonDocument doc;
-    char err[64] = "";
-    WanStatus w;
-    bool ok = httpGetJson(url, UNIFI_API_KEY, doc, &filter, err, sizeof err) &&
-              parseWanHealth(doc.as<JsonVariantConst>(), w);
-    if (!ok) {
-        if (!err[0]) snprintf(err, sizeof err, "no wan data in response");
-        // One missed check could be a hiccup; two in a row (one per wake) is not. A drop
-        // of the board's own WiFi says nothing about the router, so it doesn't count.
-        if (WiFi.isConnected() && ++st.wanFailures >= 2) st.wan.reachable = false;
-        Serial.printf("[router] failed (%d in a row): %s\n", st.wanFailures, err);
-        return false;
-    }
-    st.wanFailures = 0;
-    st.wan = w;
     return true;
 }
 
@@ -291,7 +137,7 @@ void redraw(const LocalNow &n, const BatteryView &battery) {
     d.hour = n.hour;
     d.utcOffsetSec = n.offset;
     snprintf(d.updated, sizeof d.updated, "%02d:%02d", n.hour, n.minute);
-    d.agenda = agenda;
+    d.agenda = &fetcher.agenda();
     d.weather = &st.weather;
     d.prices = &st.prices;
     d.nowUtc = n.utc;
@@ -344,7 +190,7 @@ bool restoreState() {
 }
 
 [[noreturn]] void sleepNow(int64_t seconds, bool timer) {
-    if (timeValid()) st.eventCount = trimAgenda(*agenda, localNow().today, st.events, kSavedEvents);
+    if (timeValid()) fetcher.saveAgenda(localNow().today);
     sealSavedState(st);
     memcpy(rtcState, static_cast<const void *>(&st), sizeof st);
 
@@ -365,9 +211,6 @@ bool restoreState() {
     esp_deep_sleep_start();
 }
 
-// Local day of a UTC time, as daysFromCivil.
-int32_t localDay(int64_t utc) { return daysFromCivil(localAt((time_t)utc).today); }
-
 } // namespace
 
 void setup() {
@@ -382,8 +225,7 @@ void setup() {
     // Anything but the timer (button, reset, power-on) fetches everything.
     const bool refreshAll = cold || cause != ESP_SLEEP_WAKEUP_TIMER;
     Serial.printf("\nHome dashboard (%s)\n", cold ? "cold start" : cause == ESP_SLEEP_WAKEUP_EXT0 ? "button" : "wake");
-    restoreAgenda(st, agendaA);
-    agenda = &agendaA;
+    fetcher.restoreAgenda();
 
     framebuffer = (uint8_t *)ps_calloc(1, EPD_WIDTH * EPD_HEIGHT / 2);
     if (!framebuffer) {
@@ -426,31 +268,16 @@ void setup() {
     }
 
     LocalNow n = localNow();
-    if (refreshAll) {
-        st.wasteDue = true;
-        st.nextWasteUtc = st.nextWeatherUtc = 0;
-    }
-    const int64_t lastWaste = st.fresh.lastOkUtc[(int)Source::Waste];
-    if (lastWaste && localDay(lastWaste) != daysFromCivil(n.today)) {
-        // A new day: fetch the calendar again.
-        st.wasteDue = true;
-        st.nextWasteUtc = 0;
-    }
-
-    if (fetchWan()) st.fresh.lastOkUtc[(int)Source::Wan] = n.utc;
-    if (st.wasteDue && n.utc >= st.nextWasteUtc) {
+    const int32_t today = daysFromCivil(n.today);
+    const Due due = dueAt(st, n.utc, today, refreshAll);
+    if (fetcher.wan(WiFi.isConnected())) st.fresh.lastOkUtc[(int)Source::Wan] = n.utc;
+    if (due.waste) {
         bool complete = false;
-        bool ok = fetchWaste(n, complete);
-        if (ok) st.fresh.lastOkUtc[(int)Source::Waste] = n.utc;
-        st.wasteDue = !(ok && complete);
-        st.nextWasteUtc = n.utc + kRetrySeconds;
+        const bool ok = fetcher.waste(n.today, complete);
+        markWaste(st, n.utc, today, ok, complete);
     }
-    if (n.utc >= st.nextWeatherUtc) {
-        bool ok = fetchWeather();
-        if (ok) st.fresh.lastOkUtc[(int)Source::Weather] = n.utc;
-        st.nextWeatherUtc = ok ? nextHour(n) : n.utc + kRetrySeconds;
-    }
-    if (fetchPrices(n.utc)) st.fresh.lastOkUtc[(int)Source::Prices] = n.utc;
+    if (due.weather) markWeather(st, n.utc, fetcher.weather());
+    if (due.prices) markPrices(st, n.utc, fetcher.prices(n.utc));
 
     n = localNow();
     redraw(n, battery);

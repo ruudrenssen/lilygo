@@ -17,7 +17,7 @@ namespace home {
 
 constexpr size_t kSavedEvents = 40;          // upcoming pickups kept across sleep
 constexpr uint32_t kSavedMagic = 0x48444231; // "HDB1"
-constexpr uint32_t kSavedVersion = 1;        // bump when SavedState changes
+constexpr uint32_t kSavedVersion = 2;        // bump when SavedState changes
 
 struct SavedState {
     uint32_t magic, version, checksum;
@@ -29,7 +29,8 @@ struct SavedState {
     WanStatus wan;
     uint8_t wanFailures;
     Freshness fresh;
-    int64_t nextWasteUtc, nextWeatherUtc;
+    int64_t nextWasteUtc, nextWeatherUtc, nextPricesUtc;
+    int32_t wasteDay; // local day (daysFromCivil) of the last good waste fetch
     bool wasteDue;
     BatteryHistory battery;
     BatteryState shownBattery;

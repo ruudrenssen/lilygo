@@ -106,6 +106,9 @@ tools/capture.sh outage     # same for the gateway, with KPN unplugged
 tools/preview/build.sh      # render the screen in several situations to tools/preview/out/
 ```
 
+The parsing and decision logic lives in `../shared/homemodel`, shared with the
+CrowPanel dashboard (`../crowpanel-dashboard`); the tests here cover it.
+
 The preview needs a C/C++ compiler and zlib, and takes LilyGo-EPD47 and
 ArduinoJson from `.pio/libdeps` after one `pio run`. `tools/fonts/make-fonts.sh`
 regenerates the fonts in `src/fonts/` (Roboto, Apache 2.0) if you want other sizes.

@@ -1,0 +1,6 @@
+.pio/
+src/secrets.h
+__pycache__/
+.pytest_cache/
+tools/preview/out/
+tools/icons/out/
