@@ -87,7 +87,7 @@ static void render(const crow::ScreenData &d, const char *dir, const char *name)
     GFXcanvas1 c(crow::kWidth, crow::kHeight);
     crow::renderHome(c, d);
     save(c, dir, name);
-    checkColumn(crow::detail::drawAgenda, d, 0, crow::kAgendaRight, name, "agenda");
+    checkColumn(crow::detail::drawAgenda, d, crow::kDeadLeft, crow::kAgendaRight, name, "agenda");
     checkColumn(crow::detail::drawMiddle, d, crow::kMiddleLeft, crow::kMiddleRight, name, "middle");
     checkColumn(crow::detail::drawPrices, d, crow::kPricesLeft, crow::kWidth, name, "prices");
 }

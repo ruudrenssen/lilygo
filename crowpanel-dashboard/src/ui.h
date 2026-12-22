@@ -14,8 +14,12 @@
 namespace crow {
 
 constexpr int kWidth = 792, kHeight = 272;
-// Column edges: [0, kAgendaRight) | [kMiddleLeft, kMiddleRight) | [kPricesLeft, kWidth).
-constexpr int kAgendaRight = 212, kMiddleLeft = 213, kMiddleRight = 544, kPricesLeft = 545;
+// The first kDeadLeft columns (the panel end away from the ribbon cable, on the
+// left with setRotation(2)) stopped updating on Rudy's panel (Dec 2026): nothing
+// is drawn there.
+constexpr int kDeadLeft = 40;
+// Column edges: [kDeadLeft, kAgendaRight) | [kMiddleLeft, kMiddleRight) | [kPricesLeft, kWidth).
+constexpr int kAgendaRight = 232, kMiddleLeft = 233, kMiddleRight = 544, kPricesLeft = 545;
 
 struct ScreenData {
     home::Ymd today;

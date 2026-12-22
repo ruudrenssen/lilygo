@@ -171,7 +171,7 @@ size_t agendaLine(const AgendaDay &day, int room, char *buf, size_t len) {
 namespace detail {
 
 void drawAgenda(Adafruit_GFX &g, const ScreenData &d) {
-    const int x = kPad, room = kAgendaRight - 2 * kPad;
+    const int x = kDeadLeft + 8, room = kAgendaRight - kPad - x;
     AgendaDay days[kAgendaRows];
     const size_t n = d.agenda ? selectDays(*d.agenda, d.today, d.hour, days, kAgendaRows) : 0;
     if (n == 0) {
@@ -184,7 +184,7 @@ void drawAgenda(Adafruit_GFX &g, const ScreenData &d) {
         const int top = kRowH * (int)i;
         const bool boxed = highlightDay(day.day, d.today, d.hour);
         const uint16_t fg = boxed ? kWhite : kBlack;
-        if (boxed) g.fillRect(0, top, kAgendaRight, kRowH, kBlack);
+        if (boxed) g.fillRect(kDeadLeft, top, kAgendaRight - kDeadLeft, kRowH, kBlack);
         char heading[40], line[160];
         dayHeading(day.day, d.today, heading, sizeof heading);
         upper(heading);
@@ -338,8 +338,8 @@ void renderHome(Adafruit_GFX &g, const ScreenData &d) {
 
 void renderMessage(Adafruit_GFX &g, const char *title, const char *detail) {
     g.fillScreen(kWhite);
-    textCentre(g, kNow, kWidth / 2, 128, title);
-    if (detail && *detail) textCentre(g, kSmall, kWidth / 2, 166, detail);
+    textCentre(g, kNow, (kDeadLeft + kWidth) / 2, 128, title);
+    if (detail && *detail) textCentre(g, kSmall, (kDeadLeft + kWidth) / 2, 166, detail);
 }
 
 } // namespace crow
