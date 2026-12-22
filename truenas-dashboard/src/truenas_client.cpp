@@ -32,7 +32,10 @@ void TrueNasClient::configure(const char *host, uint16_t port, const char *path,
     user_ = user;
     apiKey_ = apiKey;
     ws_.onEvent([this](WStype_t t, uint8_t *p, size_t l) { onEvent(t, p, l); });
-    ws_.setReconnectInterval(0x7fffffff); // we reconnect ourselves, once per fetch
+    // The library only (re)connects inside loop() once this interval has passed
+    // since the last failure (and begin() resets that to time 0), so keep it short.
+    // fetch() gives up after its own timeout and disconnects.
+    ws_.setReconnectInterval(2000);
 }
 
 void TrueNasClient::onEvent(WStype_t type, uint8_t *payload, size_t length) {
@@ -41,7 +44,11 @@ void TrueNasClient::onEvent(WStype_t type, uint8_t *payload, size_t length) {
         connected_ = true;
         break;
     case WStype_DISCONNECTED:
+        if (connected_) Serial.println("[truenas] disconnected");
         connected_ = false;
+        break;
+    case WStype_ERROR:
+        Serial.printf("[truenas] websocket error: %.*s\n", (int)length, payload ? (const char *)payload : "");
         break;
     case WStype_TEXT: {
         JsonDocument doc;
@@ -129,6 +136,8 @@ bool TrueNasClient::login(char *err, size_t errLen) {
         o["mechanism"] = "API_KEY_PLAIN";
         o["username"] = user_;
         o["api_key"] = apiKey_;
+        // Skip the (large) user info in the reply; we only need response_type.
+        o["login_options"]["user_info"] = false;
     }, res, err, errLen);
     if (ok) {
         const char *rt = res["response_type"] | "";

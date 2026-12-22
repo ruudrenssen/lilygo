@@ -22,6 +22,10 @@
 #include "ui.h"
 #include "utilities.h"
 
+// The TLS handshake runs on the loop task; its default 8 KB stack overflows
+// ("Stack canary watchpoint triggered (loopTask)").
+SET_LOOP_TASK_STACK_SIZE(16 * 1024);
+
 namespace {
 
 uint8_t *framebuffer = nullptr;
