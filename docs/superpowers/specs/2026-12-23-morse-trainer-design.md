@@ -100,7 +100,7 @@ on the board wakes it. The screen keeps showing the start screen with
 ## The hardware
 
 Each part gets its own white socket. A Grove cable must not go straight in: the
-wire order differs. The joints are plug-in jumper cables, no soldering.
+wire order differs. Rudy moved the wires in the plugs on the board's end, no soldering.
 
 | Part's wire | Buzzer goes to | Button goes to |
 | --- | --- | --- |
@@ -109,8 +109,8 @@ wire order differs. The joints are plug-in jumper cables, no soldering.
 | black (return) | GND, P4 pin 4 | GND, P5 pin 4 |
 | white | not connected | not connected |
 
-- Pins are from LilyGo's V2.4 schematic. Which socket is P4 and which end is pin 1
-  must be confirmed on the board before anything is powered.
+- Pins are from LilyGo's V2.4 schematic. P4 is the socket next to the SD card slot;
+  pin 1 is the end nearest that slot. Both parts work this way on Rudy's board.
 - The button must not go on IO45: that pin is read while the board starts, and a
   pressed button could stop it from starting.
 - IO16 is shared with the SD card slot, so the slot stays empty. Not IO15 next to it: the
@@ -125,8 +125,8 @@ whether the button is pressed. It answers what paper can't:
 1. Can the buzzer play a comfortable pitch, or only its own? If only its own, the
    pitch setting goes away and the rest stays the same.
 2. Do the sockets keep power between screen updates with the screen's high voltage
-   off? `epd_poweroff_all()` looks like it does that. If not, the panel power stays
-   on during a session.
+   off? **No** (tested 23 Dec): after `epd_poweroff_all()` the buzzer was much fainter.
+   One switch feeds both, so the panel power stays on until the trainer sleeps.
 
 ## Approaches
 
