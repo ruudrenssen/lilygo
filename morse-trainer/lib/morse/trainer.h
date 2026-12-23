@@ -69,7 +69,6 @@ struct View {
 struct Effects {
     bool save = false;
     bool redraw = false;
-    bool clear = false; // redraw the whole panel, against ghosting
     bool stop = false;  // silence whatever is playing
     char play = 0;      // play this letter
     int wpm = 0;        // at this speed

@@ -3,7 +3,7 @@
 #include <Arduino.h>
 #include <string.h>
 
-#include "dirty.h"
+#include "changes.h"
 #include "epd_driver.h"
 #include "utilities.h"
 
@@ -12,11 +12,11 @@ namespace display {
 namespace {
 
 constexpr size_t kBytes = EPD_WIDTH * EPD_HEIGHT / 2;
-constexpr int kMaxBands = 6;
 
 uint8_t *next = nullptr;    // being drawn
 uint8_t *current = nullptr; // on the panel
-uint8_t *part = nullptr;    // one band, cut out of `next`
+uint8_t *erase = nullptr;   // pixels to make white, see changes.h
+uint8_t *fresh = nullptr;   // pixels to draw
 bool known = false;         // `current` matches the panel
 
 // High voltage off, but the board's 3.3 V switch stays on: the sockets with the
@@ -26,12 +26,9 @@ void rest() {
     epd_poweroff_all();
 }
 
-void refresh(const morse::Band &b) {
-    const Rect_t area = {b.x, b.y, b.w, b.h};
-    for (int row = 0; row < b.h; row++)
-        memcpy(part + row * (b.w / 2), next + (b.y + row) * (EPD_WIDTH / 2) + b.x / 2, b.w / 2);
-    epd_clear_area_cycles(area, 2, 50);
-    epd_draw_grayscale_image(area, part);
+// Draws rows of a full-width picture. White pixels in it are left as they are.
+void push(uint8_t *picture, const morse::Changes &c, DrawMode_t mode) {
+    epd_draw_image({0, c.top, EPD_WIDTH, c.rows}, picture + c.top * (EPD_WIDTH / 2), mode);
 }
 
 } // namespace
@@ -39,8 +36,9 @@ void refresh(const morse::Band &b) {
 bool begin() {
     next = (uint8_t *)ps_malloc(kBytes);
     current = (uint8_t *)ps_malloc(kBytes);
-    part = (uint8_t *)ps_malloc(kBytes);
-    if (!next || !current || !part) return false;
+    erase = (uint8_t *)ps_malloc(kBytes);
+    fresh = (uint8_t *)ps_malloc(kBytes);
+    if (!next || !current || !erase || !fresh) return false;
     epd_init();
     rest();
     return true;
@@ -55,11 +53,11 @@ void show(bool all) {
         epd_draw_grayscale_image(epd_full_screen(), next);
         rest();
     } else {
-        morse::Band bands[kMaxBands];
-        const int n = morse::dirtyBands(current, next, EPD_WIDTH, EPD_HEIGHT, bands, kMaxBands);
-        if (!n) return;
+        const morse::Changes c = morse::findChanges(current, next, EPD_WIDTH, EPD_HEIGHT, erase, fresh);
+        if (!c.rows) return;
         epd_poweron();
-        for (int i = 0; i < n; i++) refresh(bands[i]);
+        if (c.erase) push(erase, c, WHITE_ON_WHITE);
+        if (c.draw) push(fresh, c, BLACK_ON_WHITE);
         rest();
     }
     memcpy(current, next, kBytes);

@@ -4,7 +4,7 @@
 
 **Goal:** Firmware that teaches Morse code by ear and by key on the caseless LilyGo T5 4.7" board, plus a small program to test the buzzer and button first.
 
-**Architecture:** Everything that decides something (Morse table, key timing, lessons, screen flow) is a pure C++ library, tested on the computer. The firmware around it does four things: draw a `View`, run sound and key from a 2 ms timer, read touch, and save. The display compares each new picture with the last one and only refreshes the bands that changed.
+**Architecture:** Everything that decides something (Morse table, key timing, lessons, screen flow) is a pure C++ library, tested on the computer. The firmware around it does four things: draw a `View`, run sound and key from a 2 ms timer, read touch, and save. The display compares each new picture with the last one and only touches the pixels that changed.
 
 **Tech Stack:** PlatformIO, Arduino-ESP32 2.0.17 (espressif32 6.12.0), LilyGo-EPD47 (pinned commit), SensorLib 0.3.1, Unity.
 
@@ -39,7 +39,7 @@
 | `lib/morse/key_decoder.{h,cpp}` | button samples to dots, dashes, letters |
 | `lib/morse/lesson.{h,cpp}` | methods, speeds, progress, picking, words |
 | `lib/morse/trainer.{h,cpp}` | which screen, what happens on a tap |
-| `lib/morse/dirty.{h,cpp}` | changed bands between two framebuffers |
+| `lib/morse/changes.{h,cpp}` | changed pixels between two pictures |
 | `src/ui.{h,cpp}`, `src/screen_text.h` | drawing and tap targets |
 | `src/sound.{h,cpp}` | buzzer and key timer |
 | `src/display`, `src/touch`, `src/store`, `src/main.cpp` | panel, touch, NVS, loop |
@@ -102,9 +102,9 @@ Rules the tests pin:
 
 ### Task 5: Screens and previews
 
-**Interfaces — Produces:** `void ui::render(uint8_t *fb, const View &, const Extras &)`, `Tap ui::hit(const View &, int x, int y)`, `int dirtyBands(const uint8_t *before, const uint8_t *after, Band *out, int max)`
+**Interfaces — Produces:** `void ui::render(uint8_t *fb, const View &, const Extras &)`, `Tap ui::hit(const View &, int x, int y)`, `Changes findChanges(before, after, width, height, erase, draw)`
 
-- [x] Write `test/test_dirty`: equal pictures give 0 bands; one changed pixel gives one band around it with even x and width; changes far apart give two bands; more changes than bands are merged.
+- [x] Write `test/test_changes`: equal pictures change nothing; only changed pixels are erased or drawn, also when their neighbour in the same byte stays; gray goes through white.
 - [x] Write `test/test_ui_hit`: the centre of each button gives its action, a grid cell of a locked letter gives None.
 - [x] Generate the fonts, write `ui.cpp`, render a preview of every screen and look at each.
 - [x] Commit. Send Rudy the previews.
@@ -112,7 +112,7 @@ Rules the tests pin:
 ### Task 6: Firmware
 
 - [x] `sound`: a 2 ms `esp_timer` plays the pattern, samples the button and makes the side tone. `play`, `stop`, `playing`, `setKey(on, wpm)`, `take(code)`.
-- [x] `display`: draw changed bands, everything on `clear`; the sockets stay powered in between.
+- [x] `display`: erase and draw changed pixels, everything after waking and before sleeping; the sockets stay powered in between.
 - [x] `touch`: read on the chip's interrupt, one tap per touch. `store`: NVS blob, `freshProgress()` if it's invalid.
 - [x] `main`: loop, 5 minutes idle, battery check (empty twice in a row: save, message, sleep).
 - [x] Compile and link both envs. README with wiring, flashing and the parts test; root README row. Commit, push, pull request.

@@ -28,7 +28,7 @@ void Trainer::show(Screen s) {
     view_.method = progress_.method;
     view_.unlocked = mine().unlocked;
     view_.pitch = progress_.pitch;
-    effects_.redraw = effects_.clear = effects_.stop = true;
+    effects_.redraw = effects_.stop = true;
     effects_.play = 0;
     effects_.key = effects_.beep = false;
 }
@@ -184,7 +184,6 @@ void Trainer::tap(Tap t) {
         if (s != Screen::Start || m == progress_.method) break;
         progress_.method = m;
         show(Screen::Start);
-        effects_.clear = false;
         effects_.save = true;
         break;
     }

@@ -146,8 +146,9 @@ it into the home dashboard would mix two unrelated programs.
 - Beeps and button timing run from a timer, never from the drawing code, so a screen
   update can't stretch a beep or miss a press. Debounce about 10 ms. The button reads
   high when pressed.
-- Don't redraw while a letter is playing or being tapped. After an answer, redraw only
-  the part that changed; clear the full screen between sessions to remove ghosting.
+- Don't redraw while a letter is playing or being tapped. Only the
+  pixels that change are refreshed, without a flash. **[Rudy]** The full screen is only
+  cleared after waking up and before sleeping, which also removes ghosting.
 - Picking letters: weight 3 for the newest letter, plus 1 for each miss in its last
   10 answers, 1 otherwise; never the same letter three times in a row.
 - Progress per method in NVS with a version number, saved after every session and

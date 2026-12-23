@@ -88,9 +88,11 @@ void carryOut(const morse::Effects &e) {
         sound::setPitch(progress.pitch);
     }
     if (e.redraw) {
+        static morse::Screen shown = morse::Screen::Settings; // anything but the first one, Start
         const morse::Screen s = trainer->view().screen;
-        if (e.clear && (s == morse::Screen::Start || s == morse::Screen::Result)) checkBattery();
-        draw(e.clear);
+        if (s != shown && (s == morse::Screen::Start || s == morse::Screen::Result)) checkBattery();
+        shown = s;
+        draw(false);
         touch_input::flush();
     }
     if (e.play) sound::play(morse::patternFor(e.play, e.wpm), e.redraw ? kPauseBeforeLetterMs : 0);
