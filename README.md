@@ -11,5 +11,6 @@ T5 E-Paper S3 Pro, and the Elecrow CrowPanel ESP32 5.79" e-paper.
 | [truenas-dashboard](truenas-dashboard/) | Status screen for a TrueNAS SCALE server: pools, alerts, CPU, memory, network |
 | [home-dashboard](home-dashboard/) | Dutch home screen: waste pickups, weather, 12 h electricity prices, internet line status. Runs on the T5 V2.3 and the T5 E-Paper S3 Pro |
 | [crowpanel-dashboard](crowpanel-dashboard/) | The home dashboard on the CrowPanel 5.79" (792×272), updated every minute |
+| [morse-trainer](morse-trainer/) | Learn Morse code by ear and by tapping, with a Grove buzzer and button on the caseless T5 |
 
-`shared/` holds the home dashboard's data code, used by both home dashboards.
+`shared/` holds the home dashboard's data code, used by both home dashboards. The Morse trainer uses its battery code.

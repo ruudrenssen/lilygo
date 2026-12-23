@@ -19,7 +19,7 @@
 - Letter weight 1 (newest 3), plus 1 per miss in its last 10 answers. Never the same letter three times in a row.
 - Pitch 400 to 1000 Hz, starts at 600. Sleep after 5 minutes idle; SENSOP_VN (IO21) wakes.
 - No redraw while a letter plays or is being tapped.
-- Screen text is English and lives in `src/strings.h`.
+- Screen text is English and lives in `src/screen_text.h`.
 - Tests: `pio test -e native`. Without the PlatformIO registry, compile the same files with g++ and Unity.
 
 ## Review Focus
@@ -40,7 +40,7 @@
 | `lib/morse/lesson.{h,cpp}` | methods, speeds, progress, picking, words |
 | `lib/morse/trainer.{h,cpp}` | which screen, what happens on a tap |
 | `lib/morse/dirty.{h,cpp}` | changed bands between two framebuffers |
-| `src/ui.{h,cpp}`, `src/strings.h` | drawing and tap targets |
+| `src/ui.{h,cpp}`, `src/screen_text.h` | drawing and tap targets |
 | `src/sound.{h,cpp}` | buzzer and key timer |
 | `src/display`, `src/touch`, `src/store`, `src/main.cpp` | panel, touch, NVS, loop |
 | `tools/parts-test/main.cpp` | first test on the real parts |
@@ -56,17 +56,17 @@
 - `struct Pattern { uint16_t ms[9]; uint8_t count; }`: tone, gap, tone, ...
 - `int unitMs(int wpm)`, `Pattern patternFor(char letter, int wpm)`
 
-- [ ] Write `test/test_morse_code`: K is `-.-`, 0 is `-----`, `codeFor('?')` is null; all 36 codes are unique and round-trip; K at 20 wpm is 180, 60, 60, 60, 180; E at 5 wpm is 240.
-- [ ] Run it, see it fail, implement, see it pass.
-- [ ] Write `tools/parts-test/main.cpp`: with the panel's high voltage off and the socket power on, play 400, 600, 800, 1000 and 2300 Hz in turn, then beep at 600 Hz while the button is pressed. Print and show each step. A press must also be noticed 10 seconds after a screen update, which answers the socket power question.
-- [ ] Compile env `parts-test`. Commit.
+- [x] Write `test/test_morse_code`: K is `-.-`, 0 is `-----`, `codeFor('?')` is null; all 36 codes are unique and round-trip; K at 20 wpm is 180, 60, 60, 60, 180; E at 5 wpm is 240.
+- [x] Run it, see it fail, implement, see it pass.
+- [x] Write `tools/parts-test/main.cpp`: with the panel's high voltage off and the socket power on, play 400, 600, 800, 1000 and 2300 Hz in turn, then beep at 600 Hz while the button is pressed. Print and show each step. A press must also be noticed 10 seconds after a screen update, which answers the socket power question.
+- [x] Compile env `parts-test`. Commit.
 
 ### Task 2: Key decoder
 
 **Interfaces — Produces:** `class KeyDecoder { void begin(int wpm); void sample(bool pressed, uint32_t nowMs); bool down() const; bool busy() const; bool take(char *code, size_t len); }`. `take` returns true once per finished letter; a code longer than 7 marks comes out as `"?"`.
 
-- [ ] Write `test/test_key_decoder` with 2 ms samples: K at 10 wpm; press of 239 ms is a dot and 241 ms a dash at 10 wpm; a letter ends after 700 ms at 10 wpm and after 1200 ms at 5 wpm; 6 ms bounces are ignored; clock wrap in the middle of a letter; nine dots give `"?"`; a held button gives nothing until released.
-- [ ] Fail, implement, pass, commit.
+- [x] Write `test/test_key_decoder` with 2 ms samples: K at 10 wpm; press of 239 ms is a dot and 241 ms a dash at 10 wpm; a letter ends after 700 ms at 10 wpm and after 1200 ms at 5 wpm; 6 ms bounces are ignored; clock wrap in the middle of a letter; nine dots give `"?"`; a held button gives nothing until released.
+- [x] Fail, implement, pass, commit.
 
 ### Task 3: Lessons and progress
 
@@ -79,8 +79,8 @@
 - `using Random = uint32_t (*)(uint32_t below)`, `int pickLetter(const MethodProgress &, Mode, int last, int beforeLast, Random)`
 - `const char *pickWord(const MethodProgress &, Random)`: null with fewer than 3 possible words
 
-- [ ] Write `test/test_lesson`: both orders have the same 36 characters and start with KM and ET; Easy first runs at 5 wpm with 2 letters, 6 with 4, 20 with 32 and 36; Send is capped at 10; weights 1, 3 and +1 per miss; an answer older than 10 is forgotten; never three in a row over 2000 picks; words only use unlocked letters; damaged progress (wrong version, unlocked 0 or 37, pitch 50) is invalid.
-- [ ] Fail, implement, pass, commit.
+- [x] Write `test/test_lesson`: both orders have the same 36 characters and start with KM and ET; Easy first runs at 5 wpm with 2 letters, 6 with 4, 20 with 32 and 36; Send is capped at 10; weights 1, 3 and +1 per miss; an answer older than 10 is forgotten; never three in a row over 2000 picks; words only use unlocked letters; damaged progress (wrong version, unlocked 0 or 37, pitch 50) is invalid.
+- [x] Fail, implement, pass, commit.
 
 ### Task 4: Trainer flow
 
@@ -97,25 +97,25 @@ Rules the tests pin:
 - Send right: next. Wrong: shown, played, one retry. The first try counts. A word counts as right when every letter was right at the first try. In Easy first about one in three questions is a word.
 - Stop keeps the answers but adds no letter.
 
-- [ ] Write `test/test_trainer`: a perfect Listen session unlocks one letter and saves; 17 right does not, 18 does; Send never unlocks; a second tap after a wrong answer changes nothing; methods keep separate progress; start over resets only the current method and needs Confirm; at 36 letters nothing is added; the retry and word rules.
-- [ ] Fail, implement, pass, commit.
+- [x] Write `test/test_trainer`: a perfect Listen session unlocks one letter and saves; 17 right does not, 18 does; Send never unlocks; a second tap after a wrong answer changes nothing; methods keep separate progress; start over resets only the current method and needs Confirm; at 36 letters nothing is added; the retry and word rules.
+- [x] Fail, implement, pass, commit.
 
 ### Task 5: Screens and previews
 
 **Interfaces — Produces:** `void ui::render(uint8_t *fb, const View &, const Extras &)`, `Tap ui::hit(const View &, int x, int y)`, `int dirtyBands(const uint8_t *before, const uint8_t *after, Band *out, int max)`
 
-- [ ] Write `test/test_dirty`: equal pictures give 0 bands; one changed pixel gives one band around it with even x and width; changes far apart give two bands; more changes than bands are merged.
-- [ ] Write `test/test_ui_hit`: the centre of each button gives its action, a grid cell of a locked letter gives None.
-- [ ] Generate the fonts, write `ui.cpp`, render a preview of every screen and look at each.
-- [ ] Commit. Send Rudy the previews.
+- [x] Write `test/test_dirty`: equal pictures give 0 bands; one changed pixel gives one band around it with even x and width; changes far apart give two bands; more changes than bands are merged.
+- [x] Write `test/test_ui_hit`: the centre of each button gives its action, a grid cell of a locked letter gives None.
+- [x] Generate the fonts, write `ui.cpp`, render a preview of every screen and look at each.
+- [x] Commit. Send Rudy the previews.
 
 ### Task 6: Firmware
 
-- [ ] `sound`: a 2 ms `esp_timer` plays the pattern, samples the button and makes the side tone. `play`, `stop`, `playing`, `setKey(on, wpm)`, `take(code)`.
-- [ ] `display`: draw changed bands, everything on `clear`; the sockets stay powered in between.
-- [ ] `touch`: read on the chip's interrupt, one tap per touch. `store`: NVS blob, `freshProgress()` if it's invalid.
-- [ ] `main`: loop, 5 minutes idle, battery check (empty twice in a row: save, message, sleep).
-- [ ] Compile and link both envs. README with wiring, flashing and the parts test; root README row. Commit, push, pull request.
+- [x] `sound`: a 2 ms `esp_timer` plays the pattern, samples the button and makes the side tone. `play`, `stop`, `playing`, `setKey(on, wpm)`, `take(code)`.
+- [x] `display`: draw changed bands, everything on `clear`; the sockets stay powered in between.
+- [x] `touch`: read on the chip's interrupt, one tap per touch. `store`: NVS blob, `freshProgress()` if it's invalid.
+- [x] `main`: loop, 5 minutes idle, battery check (empty twice in a row: save, message, sleep).
+- [x] Compile and link both envs. README with wiring, flashing and the parts test; root README row. Commit, push, pull request.
 
 ### Task 7: On the board (Rudy)
 

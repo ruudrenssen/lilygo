@@ -1,0 +1,75 @@
+#include <unity.h>
+
+#include "layout.h"
+
+using namespace morse;
+
+void setUp() {}
+void tearDown() {}
+
+static View viewOf(Screen s) {
+    View v;
+    v.screen = s;
+    v.unlocked = 11;
+    return v;
+}
+
+static const Screen kAll[] = {Screen::Start,  Screen::Intro,    Screen::Listen,      Screen::Send,
+                              Screen::Result, Screen::Settings, Screen::ConfirmReset};
+
+static bool overlap(const ui::Rect &a, const ui::Rect &b) {
+    return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+}
+
+static bool onPanel(const ui::Rect &r) { return r.x >= 0 && r.y >= 0 && r.x + r.w <= 960 && r.y + r.h <= 540; }
+
+// Every button answers to a tap in its middle, and none is off the panel or
+// over another one.
+static void test_buttons() {
+    for (Screen s : kAll) {
+        View v = viewOf(s);
+        v.verdict = Verdict::Wrong; // the screens with the most buttons
+        ui::Button b[ui::kMaxButtons];
+        const int n = ui::buttonsOf(v, b);
+        TEST_ASSERT_TRUE(n >= 1 && n <= ui::kMaxButtons);
+        for (int i = 0; i < n; i++) {
+            const Tap t = ui::hit(v, b[i].at.x + b[i].at.w / 2, b[i].at.y + b[i].at.h / 2);
+            TEST_ASSERT_EQUAL((int)b[i].action, (int)t.action);
+            TEST_ASSERT_TRUE(onPanel(b[i].at));
+            for (int j = 0; j < i; j++) TEST_ASSERT_FALSE(overlap(b[i].at, b[j].at));
+            if (s == Screen::Listen)
+                for (int c = 0; c < kLetters; c++) TEST_ASSERT_FALSE(overlap(b[i].at, ui::gridCell(c)));
+        }
+        TEST_ASSERT_EQUAL((int)Action::None, (int)ui::hit(v, 2, 2).action);
+    }
+}
+
+static void test_grid() {
+    const View v = viewOf(Screen::Listen);
+    for (int i = 0; i < kLetters; i++) {
+        const ui::Rect r = ui::gridCell(i);
+        TEST_ASSERT_TRUE(onPanel(r));
+        const Tap t = ui::hit(v, r.x + r.w / 2, r.y + r.h / 2);
+        if (i < v.unlocked) {
+            TEST_ASSERT_EQUAL((int)Action::Answer, (int)t.action);
+            TEST_ASSERT_EQUAL(i, t.index);
+        } else {
+            TEST_ASSERT_EQUAL((int)Action::None, (int)t.action); // letters you don't have yet
+        }
+    }
+}
+
+static void test_next_only_after_a_mistake() {
+    View v = viewOf(Screen::Listen);
+    TEST_ASSERT_EQUAL((int)Action::None, (int)ui::hit(v, 480, 490).action);
+    v.verdict = Verdict::Wrong;
+    TEST_ASSERT_EQUAL((int)Action::Next, (int)ui::hit(v, 480, 490).action);
+}
+
+int main() {
+    UNITY_BEGIN();
+    RUN_TEST(test_buttons);
+    RUN_TEST(test_grid);
+    RUN_TEST(test_next_only_after_a_mistake);
+    return UNITY_END();
+}

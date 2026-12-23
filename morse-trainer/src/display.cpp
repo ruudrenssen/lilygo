@@ -1,0 +1,80 @@
+#include "display.h"
+
+#include <Arduino.h>
+#include <string.h>
+
+#include "dirty.h"
+#include "epd_driver.h"
+#include "utilities.h"
+
+namespace display {
+
+namespace {
+
+constexpr size_t kBytes = EPD_WIDTH * EPD_HEIGHT / 2;
+constexpr int kMaxBands = 6;
+
+uint8_t *next = nullptr;    // being drawn
+uint8_t *current = nullptr; // on the panel
+uint8_t *part = nullptr;    // one band, cut out of `next`
+bool known = false;         // `current` matches the panel
+
+// High voltage off, but the board's 3.3 V switch stays on: the sockets with the
+// buzzer and button get their power from it.
+void rest() {
+    epd_poweroff();
+    epd_poweroff_all();
+}
+
+void refresh(const morse::Band &b) {
+    const Rect_t area = {b.x, b.y, b.w, b.h};
+    for (int row = 0; row < b.h; row++)
+        memcpy(part + row * (b.w / 2), next + (b.y + row) * (EPD_WIDTH / 2) + b.x / 2, b.w / 2);
+    epd_clear_area_cycles(area, 2, 50);
+    epd_draw_grayscale_image(area, part);
+}
+
+} // namespace
+
+bool begin() {
+    next = (uint8_t *)ps_malloc(kBytes);
+    current = (uint8_t *)ps_malloc(kBytes);
+    part = (uint8_t *)ps_malloc(kBytes);
+    if (!next || !current || !part) return false;
+    epd_init();
+    rest();
+    return true;
+}
+
+uint8_t *canvas() { return next; }
+
+void show(bool all) {
+    if (all || !known) {
+        epd_poweron();
+        epd_clear();
+        epd_draw_grayscale_image(epd_full_screen(), next);
+        rest();
+    } else {
+        morse::Band bands[kMaxBands];
+        const int n = morse::dirtyBands(current, next, EPD_WIDTH, EPD_HEIGHT, bands, kMaxBands);
+        if (!n) return;
+        epd_poweron();
+        for (int i = 0; i < n; i++) refresh(bands[i]);
+        rest();
+    }
+    memcpy(current, next, kBytes);
+    known = true;
+}
+
+float readBatteryVolts() {
+    epd_poweron(); // the voltage divider (100k/100k) only has power while the panel does
+    delay(10);
+    uint32_t mv = 0;
+    for (int i = 0; i < 8; i++) mv += analogReadMilliVolts(BATT_PIN);
+    rest();
+    return mv / 8 * 2 / 1000.0f;
+}
+
+void off() { epd_poweroff(); }
+
+} // namespace display
