@@ -105,7 +105,7 @@ Rules the tests pin:
 **Interfaces — Produces:** `void ui::render(uint8_t *fb, const View &, const Extras &)`, `Tap ui::hit(const View &, int x, int y)`, `Changes findChanges(before, after, width, height, erase, draw)`
 
 - [x] Write `test/test_changes`: equal pictures change nothing; only changed pixels are erased or drawn, also when their neighbour in the same byte stays; gray goes through white.
-- [x] Write `test/test_ui_hit`: the centre of each button gives its action, a grid cell of a locked letter gives None.
+- [x] Write `test/test_ui_hit`: the centre of each button gives its action, the key of a locked letter gives None.
 - [x] Generate the fonts, write `ui.cpp`, render a preview of every screen and look at each.
 - [x] Commit. Send Rudy the previews.
 

@@ -13,16 +13,19 @@ struct Rect {
 struct Button {
     Rect at;
     morse::Action action;
+    bool enabled; // false: shown in gray, and tapping it does nothing
 };
 
 constexpr int kMaxButtons = 6;
 
-// The buttons on a screen; returns how many. The letter grid is separate.
+// The buttons on a screen; returns how many. The keyboard is separate.
 int buttonsOf(const morse::View &, Button *out);
 
-// Listen screen: the cell of the letter at place `index` in the method's order.
-constexpr int kGridColumns = 9;
-Rect gridCell(int index);
+// Listen screen: the key of a letter or digit on the keyboard at the bottom.
+Rect keyOf(char letter);
+
+// Which keys can be tapped: the letters you have, while a question is open.
+bool keyEnabled(const morse::View &, char letter);
 
 // What a tap at (x, y) means.
 morse::Tap hit(const morse::View &, int x, int y);

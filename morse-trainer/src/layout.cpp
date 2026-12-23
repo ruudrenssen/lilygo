@@ -1,5 +1,7 @@
 #include "layout.h"
 
+#include <string.h>
+
 namespace ui {
 
 using morse::Action;
@@ -17,13 +19,30 @@ bool inside(const Rect &r, int x, int y) {
 
 } // namespace
 
-Rect gridCell(int index) {
-    return {33 + (index % kGridColumns) * 100, 112 + (index / kGridColumns) * 82, 94, 76};
+Rect keyOf(char letter) {
+    static const char *const kRows[] = {"1234567890", "QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"};
+    constexpr int kPitchX = 94, kPitchY = 82, kGap = 6, kTop = 208;
+    for (int row = 0; row < 4; row++) {
+        const char *at = strchr(kRows[row], letter);
+        if (!letter || !at) continue;
+        const int left = (960 - (int)strlen(kRows[row]) * kPitchX + kGap) / 2;
+        return {left + (int)(at - kRows[row]) * kPitchX, kTop + row * kPitchY, kPitchX - kGap, kPitchY - kGap};
+    }
+    return {0, 0, 0, 0};
+}
+
+bool keyEnabled(const View &v, char letter) {
+    const char *order = morse::orderOf(v.method);
+    const char *at = strchr(order, letter);
+    return v.screen == Screen::Listen && v.verdict != morse::Verdict::Wrong && letter && at &&
+           at - order < v.unlocked;
 }
 
 int buttonsOf(const View &v, Button *out) {
     int n = 0;
-    auto add = [&](int x, int y, int w, int h, Action a) { out[n++] = {{x, y, w, h}, a}; };
+    auto add = [&](int x, int y, int w, int h, Action a, bool enabled = true) {
+        out[n++] = {{x, y, w, h}, a, enabled};
+    };
     switch (v.screen) {
     case Screen::Start:
         add(kLeft, 92, kHalf, 76, Action::BySound);
@@ -38,9 +57,10 @@ int buttonsOf(const View &v, Button *out) {
         add(kRight - 270, kBottomY, 270, kBottomH, Action::Stop);
         break;
     case Screen::Listen:
-        add(kLeft, kBottomY, 270, kBottomH, Action::Play);
-        if (v.verdict == morse::Verdict::Wrong) add(345, kBottomY, 270, kBottomH, Action::Next);
-        add(kRight - 270, kBottomY, 270, kBottomH, Action::Stop);
+        // Above the keyboard.
+        add(kLeft, 112, 270, kBottomH, Action::Play);
+        add(345, 112, 270, kBottomH, Action::Next, v.verdict == morse::Verdict::Wrong);
+        add(kRight - 270, 112, 270, kBottomH, Action::Stop);
         break;
     case Screen::Send:
         add(kRight - 270, kBottomY, 270, kBottomH, Action::Stop);
@@ -50,10 +70,10 @@ int buttonsOf(const View &v, Button *out) {
         add(kRight - kHalf, kBottomY, kHalf, kBottomH, Action::Back);
         break;
     case Screen::Settings:
-        add(300, 120, 90, 76, Action::PitchDown);
-        add(570, 120, 90, 76, Action::PitchUp);
+        add(300, 120, 90, 76, Action::PitchDown, v.pitch > morse::kMinPitch);
+        add(570, 120, 90, 76, Action::PitchUp, v.pitch < morse::kMaxPitch);
         add(kRight - 230, 120, 230, 76, Action::TestBeep);
-        add(kRight - 350, 230, 350, 76, Action::AddLetter);
+        add(kRight - 350, 230, 350, 76, Action::AddLetter, v.unlocked < morse::kLetters);
         add(kRight - 350, 340, 350, 76, Action::StartOver);
         add(kLeft, kBottomY, 270, kBottomH, Action::Back);
         break;
@@ -70,13 +90,13 @@ morse::Tap hit(const View &v, int x, int y) {
     Button buttons[kMaxButtons];
     const int n = buttonsOf(v, buttons);
     for (int i = 0; i < n; i++)
-        if (inside(buttons[i].at, x, y)) tap.action = buttons[i].action;
-    if (v.screen == Screen::Listen)
-        for (int i = 0; i < v.unlocked; i++)
-            if (inside(gridCell(i), x, y)) {
-                tap.action = Action::Answer;
-                tap.index = i;
-            }
+        if (buttons[i].enabled && inside(buttons[i].at, x, y)) tap.action = buttons[i].action;
+    const char *order = morse::orderOf(v.method);
+    for (int i = 0; order[i]; i++)
+        if (keyEnabled(v, order[i]) && inside(keyOf(order[i]), x, y)) {
+            tap.action = Action::Answer;
+            tap.index = i;
+        }
     return tap;
 }
 

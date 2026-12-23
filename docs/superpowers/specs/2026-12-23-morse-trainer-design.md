@@ -57,8 +57,9 @@ Order, letters and digits, 36 in total:
 
 ### Listen
 
-The buzzer plays a letter. You tap what you heard on a grid of all the letters
-you have so far. Every letter keeps its own place in the grid.
+The buzzer plays a letter. You tap what you heard on a keyboard at the bottom of
+the screen. Letters you don't have yet, and buttons that do nothing right now, are
+gray and don't react. **[Rudy]**
 
 - Right: the next letter plays after a short pause.
 - Wrong: the screen shows the right letter with its dots and dashes, and plays it again.

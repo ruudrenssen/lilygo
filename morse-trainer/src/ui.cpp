@@ -134,12 +134,13 @@ void drawButtons(uint8_t *fb, const View &v) {
     for (int i = 0; i < n; i++) {
         const Rect &r = buttons[i].at;
         const Action a = buttons[i].action;
-        const bool filled = isFilled(v, a);
+        const bool filled = buttons[i].enabled && isFilled(v, a);
+        const uint8_t level = buttons[i].enabled ? kBlack : kLight;
         const bool large = r.h > 80 || a == Action::PitchDown || a == Action::PitchUp;
         if (filled) epd_fill_rect(r.x, r.y, r.w, r.h, c8(kBlack), fb);
-        else frame(fb, r, 3, kBlack);
+        else frame(fb, r, 3, level);
         textCenter(fb, large ? kHeading : kBold, r.x + r.w / 2, r.y + r.h / 2 + (large ? 17 : 12), labelOf(v, a),
-                   filled ? kWhite : kBlack, filled ? kBlack : kWhite);
+                   filled ? kWhite : level, filled ? kBlack : kWhite);
     }
 }
 
@@ -226,14 +227,14 @@ void drawStrip(uint8_t *fb, const View &v) {
 
 void drawListen(uint8_t *fb, const View &v) {
     drawStrip(fb, v);
-    const char *order = orderOf(v.method);
-    for (int i = 0; i < v.unlocked; i++) {
-        const Rect r = gridCell(i);
-        const bool marked = v.verdict == Verdict::Wrong && order[i] == v.judged;
+    for (const char *c = orderOf(v.method); *c; c++) {
+        const Rect r = keyOf(*c);
+        const bool marked = v.verdict == Verdict::Wrong && *c == v.judged;
+        const uint8_t level = marked || keyEnabled(v, *c) ? kBlack : kLight;
         if (marked) epd_fill_rect(r.x, r.y, r.w, r.h, c8(kBlack), fb);
-        else frame(fb, r, 2, kBlack);
-        const char s[2] = {order[i], 0};
-        textCenter(fb, kHeading, r.x + r.w / 2, r.y + r.h / 2 + 17, s, marked ? kWhite : kBlack,
+        else frame(fb, r, 2, level);
+        const char s[2] = {*c, 0};
+        textCenter(fb, kHeading, r.x + r.w / 2, r.y + r.h / 2 + 17, s, marked ? kWhite : level,
                    marked ? kBlack : kWhite);
     }
 }

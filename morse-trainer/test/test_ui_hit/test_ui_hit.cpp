@@ -13,6 +13,7 @@ static View viewOf(Screen s) {
     View v;
     v.screen = s;
     v.unlocked = 11;
+    v.pitch = kStartPitch;
     return v;
 }
 
@@ -40,32 +41,51 @@ static void test_buttons() {
             TEST_ASSERT_TRUE(onPanel(b[i].at));
             for (int j = 0; j < i; j++) TEST_ASSERT_FALSE(overlap(b[i].at, b[j].at));
             if (s == Screen::Listen)
-                for (int c = 0; c < kLetters; c++) TEST_ASSERT_FALSE(overlap(b[i].at, ui::gridCell(c)));
+                for (const char *c = orderOf(v.method); *c; c++) TEST_ASSERT_FALSE(overlap(b[i].at, ui::keyOf(*c)));
         }
         TEST_ASSERT_EQUAL((int)Action::None, (int)ui::hit(v, 2, 2).action);
     }
 }
 
-static void test_grid() {
-    const View v = viewOf(Screen::Listen);
-    for (int i = 0; i < kLetters; i++) {
-        const ui::Rect r = ui::gridCell(i);
-        TEST_ASSERT_TRUE(onPanel(r));
-        const Tap t = ui::hit(v, r.x + r.w / 2, r.y + r.h / 2);
-        if (i < v.unlocked) {
-            TEST_ASSERT_EQUAL((int)Action::Answer, (int)t.action);
-            TEST_ASSERT_EQUAL(i, t.index);
-        } else {
-            TEST_ASSERT_EQUAL((int)Action::None, (int)t.action); // letters you don't have yet
+// At the ends of the range there's nothing left to do.
+static void test_gray_buttons() {
+    View v = viewOf(Screen::Settings);
+    v.pitch = kMaxPitch;
+    v.unlocked = kLetters;
+    ui::Button b[ui::kMaxButtons];
+    const int n = ui::buttonsOf(v, b);
+    for (int i = 0; i < n; i++) {
+        const bool gray = b[i].action == Action::PitchUp || b[i].action == Action::AddLetter;
+        TEST_ASSERT_EQUAL(!gray, b[i].enabled);
+        TEST_ASSERT_EQUAL((int)(gray ? Action::None : b[i].action), (int)ui::hit(v, b[i].at.x + 9, b[i].at.y + 9).action);
+    }
+}
+
+static void test_keyboard() {
+    for (Method m : {Method::BySound, Method::EasyFirst}) {
+        View v = viewOf(Screen::Listen);
+        v.method = m;
+        for (int i = 0; i < kLetters; i++) {
+            const char letter = orderOf(m)[i];
+            const ui::Rect r = ui::keyOf(letter);
+            TEST_ASSERT_TRUE(r.w > 0 && onPanel(r));
+            for (int j = 0; j < i; j++) TEST_ASSERT_FALSE(overlap(r, ui::keyOf(orderOf(m)[j])));
+            v.verdict = Verdict::Right;
+            const Tap t = ui::hit(v, r.x + r.w / 2, r.y + r.h / 2);
+            TEST_ASSERT_EQUAL(i < v.unlocked, ui::keyEnabled(v, letter));
+            TEST_ASSERT_EQUAL((int)(i < v.unlocked ? Action::Answer : Action::None), (int)t.action);
+            if (i < v.unlocked) TEST_ASSERT_EQUAL(i, t.index);
+            v.verdict = Verdict::Wrong; // waiting for Next
+            TEST_ASSERT_EQUAL((int)Action::None, (int)ui::hit(v, r.x + r.w / 2, r.y + r.h / 2).action);
         }
     }
 }
 
 static void test_next_only_after_a_mistake() {
     View v = viewOf(Screen::Listen);
-    TEST_ASSERT_EQUAL((int)Action::None, (int)ui::hit(v, 480, 490).action);
+    TEST_ASSERT_EQUAL((int)Action::None, (int)ui::hit(v, 480, 146).action);
     v.verdict = Verdict::Wrong;
-    TEST_ASSERT_EQUAL((int)Action::Next, (int)ui::hit(v, 480, 490).action);
+    TEST_ASSERT_EQUAL((int)Action::Next, (int)ui::hit(v, 480, 146).action);
 }
 
 // The whole Send screen is a Morse button, up to the edges; only Stop stays Stop.
@@ -83,7 +103,8 @@ static void test_key_area() {
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_buttons);
-    RUN_TEST(test_grid);
+    RUN_TEST(test_gray_buttons);
+    RUN_TEST(test_keyboard);
     RUN_TEST(test_key_area);
     RUN_TEST(test_next_only_after_a_mistake);
     return UNITY_END();

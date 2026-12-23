@@ -32,5 +32,5 @@ letters='[(48, 57), (65, 90)]'
 gen Text13 13 Roboto-Regular.ttf "$text"    # notes
 gen Text16 16 Roboto-Regular.ttf "$text"    # body
 gen Text16b 16 Roboto-Bold.ttf "$text"      # buttons
-gen Text24b 24 Roboto-Bold.ttf "$text"      # titles, the letter grid
+gen Text24b 24 Roboto-Bold.ttf "$text"      # titles, the keyboard
 gen Letter110 110 Roboto-Bold.ttf "$letters" # the letter it's about
