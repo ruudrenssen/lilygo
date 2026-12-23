@@ -27,4 +27,7 @@ Rect gridCell(int index);
 // What a tap at (x, y) means.
 morse::Tap hit(const morse::View &, int x, int y);
 
+// Send screen: the empty middle works like the Morse button.
+bool inKeyArea(const morse::View &, int x, int y);
+
 } // namespace ui

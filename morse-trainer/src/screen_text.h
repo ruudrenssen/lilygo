@@ -20,8 +20,8 @@ constexpr char kNext[] = "Next";
 constexpr char kStop[] = "Stop";
 
 constexpr char kWhichLetter[] = "Which letter do you hear?";
-constexpr char kSendLetter[] = "Tap this letter on the button";
-constexpr char kSendWord[] = "Tap this word, letter by letter";
+constexpr char kSendLetter[] = "Tap this letter here or on the button";
+constexpr char kSendWord[] = "Tap this word here or on the button";
 constexpr char kRight[] = "Right:";
 constexpr char kThatWas[] = "That was";
 constexpr char kYouTapped[] = "You chose %c";

@@ -34,6 +34,7 @@ uint32_t randomBelow(uint32_t below) { return esp_random() % below; }
 morse::Progress progress;
 morse::Trainer *trainer = nullptr;
 ui::Extras extras;
+bool keyFinger = false; // a finger is on the Send screen's key area
 uint32_t lastActivityMs = 0, lastBatteryMs = 0;
 
 void draw(bool all) {
@@ -126,7 +127,12 @@ void setup() {
 
 void loop() {
     int x, y;
-    if (touch_input::readTap(x, y)) {
+    touch_input::setFast(trainer->view().screen == morse::Screen::Send);
+    const bool tapped = touch_input::readTap(x, y);
+    if (tapped) keyFinger = ui::inKeyArea(trainer->view(), x, y);
+    if (!touch_input::fingerDown()) keyFinger = false;
+    sound::setTouchKey(keyFinger);
+    if (tapped && !keyFinger) {
         const morse::Tap tap = ui::hit(trainer->view(), x, y);
         Serial.printf("[touch] %d,%d: action %d\n", x, y, (int)tap.action);
         lastActivityMs = millis();

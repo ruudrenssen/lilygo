@@ -20,6 +20,7 @@ bool playing();
 // Listens to the button once nothing is playing any more, with a side tone.
 // Goes on until stop().
 void listenToKey(int wpm);
+void setTouchKey(bool down); // a finger on the screen, works like the button
 bool keyDown();
 bool takeLetter(char *code, size_t len); // see KeyDecoder::take
 

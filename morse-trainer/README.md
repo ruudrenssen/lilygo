@@ -10,7 +10,8 @@ pick it on the screen, or see a letter and tap it yourself.
 - **Easy first** starts with E and T, slowly, and gets faster as you learn more
   letters. Send also has short words here.
 - **Listen:** 20 letters. With 18 or more right you get a new one.
-- **Send:** 20 letters or words on the button. Shows your score, never holds you back.
+- **Send:** 20 letters or words, tapped on the button or on the empty middle of the
+  screen, so it also works without the button. Shows your score, never holds you back.
 - Each method keeps its own progress, also without power.
 - After 5 minutes it goes to sleep. SENSOP_VN wakes it.
 

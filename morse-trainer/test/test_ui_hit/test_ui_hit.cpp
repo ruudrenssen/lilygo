@@ -66,10 +66,22 @@ static void test_next_only_after_a_mistake() {
     TEST_ASSERT_EQUAL((int)Action::Next, (int)ui::hit(v, 480, 490).action);
 }
 
+// The middle of the Send screen is a Morse button; Stop stays Stop.
+static void test_key_area() {
+    TEST_ASSERT_TRUE(ui::inKeyArea(viewOf(Screen::Send), 480, 270));
+    TEST_ASSERT_TRUE(ui::inKeyArea(viewOf(Screen::Send), 5, 430));
+    ui::Button b[ui::kMaxButtons];
+    const int n = ui::buttonsOf(viewOf(Screen::Send), b);
+    for (int i = 0; i < n; i++) TEST_ASSERT_FALSE(ui::inKeyArea(viewOf(Screen::Send), b[i].at.x, b[i].at.y));
+    for (Screen s : kAll)
+        if (s != Screen::Send) TEST_ASSERT_FALSE(ui::inKeyArea(viewOf(s), 480, 270));
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_buttons);
     RUN_TEST(test_grid);
+    RUN_TEST(test_key_area);
     RUN_TEST(test_next_only_after_a_mistake);
     return UNITY_END();
 }
