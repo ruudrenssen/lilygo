@@ -12,6 +12,7 @@ sending it. It runs on the LilyGo 4.7" e-paper board without a case
 - Two ways of learning, with a menu to switch between them. **[Rudy]**
 - Use the buzzer and button Rudy already has. **[Rudy]**
 - Start from zero: no Morse knowledge needed.
+- The screen text is in English. **[Rudy]**
 
 It would be a failure if it only taught reading dots and dashes off the screen,
 or if starting a session took more than a few taps.
@@ -150,7 +151,7 @@ it into the home dashboard would mix two unrelated programs.
   before sleep. Unreadable data means starting fresh, not crashing.
 - Reuse `shared/homemodel/battery` for the battery level. Below 3.3 V twice in a row:
   save, show "Battery empty", sleep.
-- Screen text is English, kept in one file so it can be translated.
+- Screen text is kept in one file.
 - Screen previews rendered on the computer, like the home dashboard's, for Rudy to
   approve before flashing.
 
