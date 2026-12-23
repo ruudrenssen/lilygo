@@ -34,7 +34,7 @@ uint32_t randomBelow(uint32_t below) { return esp_random() % below; }
 morse::Progress progress;
 morse::Trainer *trainer = nullptr;
 ui::Extras extras;
-bool keyFinger = false; // a finger is on the Send screen's key area
+bool keyFinger = false; // a finger is on the Send screen, outside Stop
 uint32_t lastActivityMs = 0, lastBatteryMs = 0;
 
 void draw(bool all) {

@@ -1,5 +1,7 @@
 #include <unity.h>
 
+#include <initializer_list>
+
 #include "layout.h"
 
 using namespace morse;
@@ -66,10 +68,11 @@ static void test_next_only_after_a_mistake() {
     TEST_ASSERT_EQUAL((int)Action::Next, (int)ui::hit(v, 480, 490).action);
 }
 
-// The middle of the Send screen is a Morse button; Stop stays Stop.
+// The whole Send screen is a Morse button, up to the edges; only Stop stays Stop.
 static void test_key_area() {
     TEST_ASSERT_TRUE(ui::inKeyArea(viewOf(Screen::Send), 480, 270));
-    TEST_ASSERT_TRUE(ui::inKeyArea(viewOf(Screen::Send), 5, 430));
+    for (int x : {0, 959})
+        for (int y : {0, 539}) TEST_ASSERT_TRUE(ui::inKeyArea(viewOf(Screen::Send), x, y));
     ui::Button b[ui::kMaxButtons];
     const int n = ui::buttonsOf(viewOf(Screen::Send), b);
     for (int i = 0; i < n; i++) TEST_ASSERT_FALSE(ui::inKeyArea(viewOf(Screen::Send), b[i].at.x, b[i].at.y));

@@ -71,7 +71,7 @@ After a short silence the trainer shows what it understood. If that was wrong,
 it plays the letter the way it should sound and you try once more; the first try
 counts. Words go letter by letter, with the current letter marked.
 
-The empty middle of the screen works like the button, so Send can also be used
+The whole screen except Stop works like the button, so Send can also be used
 without it. **[Rudy]**
 
 ### Sessions and new letters

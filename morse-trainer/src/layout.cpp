@@ -10,7 +10,6 @@ namespace {
 
 constexpr int kLeft = 40, kRight = 920, kHalf = 430;
 constexpr int kBottomY = 456, kBottomH = 68;
-constexpr Rect kKeyArea = {0, 100, 960, 340};
 
 bool inside(const Rect &r, int x, int y) {
     return x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
@@ -81,6 +80,8 @@ morse::Tap hit(const View &v, int x, int y) {
     return tap;
 }
 
-bool inKeyArea(const View &v, int x, int y) { return v.screen == Screen::Send && inside(kKeyArea, x, y); }
+bool inKeyArea(const View &v, int x, int y) {
+    return v.screen == Screen::Send && hit(v, x, y).action == Action::None;
+ }
 
 } // namespace ui
