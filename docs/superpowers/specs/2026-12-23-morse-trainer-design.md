@@ -72,6 +72,9 @@ After a short silence the trainer shows what it understood. If that was wrong,
 it plays the letter the way it should sound and you try once more; the first try
 counts. Words go letter by letter, with the current letter marked.
 
+Two circles under the letter work as a metronome: they take turns being black, once
+per beat. **[Rudy]** A beat is as long as a dot, so a dash is three beats.
+
 The whole screen except Stop works like the button, so Send can also be used
 without it. **[Rudy]**
 

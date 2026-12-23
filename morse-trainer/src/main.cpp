@@ -42,6 +42,30 @@ void draw(bool all) {
     display::show(all);
 }
 
+// The metronome on the Send screen: the circles swap once per beat, and a beat is
+// as long as a dot. A dash is three of them.
+void beat() {
+    static bool running = false, right = false;
+    static uint32_t nextMs = 0;
+    const morse::View &v = trainer->view();
+    if (v.screen != morse::Screen::Send || !sound::awaitingKey()) {
+        running = false;
+        return;
+    }
+    const uint32_t now = millis(), length = (uint32_t)morse::unitMs(morse::sendWpm(v.method, v.unlocked));
+    if (!running) {
+        running = true;
+        right = false; // as drawn by ui::render
+        nextMs = now + length;
+    }
+    if ((int32_t)(now - nextMs) < 0) return;
+    nextMs += length;
+    if ((int32_t)(now - nextMs) >= 0) nextMs = now + length; // fell behind
+    right = !right;
+    const ui::Rect on = ui::beatInside(right), off = ui::beatInside(!right);
+    display::swapDiscs({on.x, on.y, on.w}, {off.x, off.y, off.w});
+}
+
 void deepSleep() {
     touch_input::sleep();
     display::off();
@@ -150,6 +174,7 @@ void loop() {
         carryOut(trainer->take());
     }
 
+    beat();
     if (millis() - lastActivityMs >= kSleepAfterMs) goToSleep();
     if (trainer->view().screen == morse::Screen::Start && millis() - lastBatteryMs >= kBatteryEveryMs) checkBattery();
     delay(5);

@@ -30,6 +30,12 @@ bool keyEnabled(const morse::View &, char letter);
 // What a tap at (x, y) means.
 morse::Tap hit(const morse::View &, int x, int y);
 
+// Send screen: the metronome's two circles, 0 = left, 1 = right. The inside is
+// what switches between black and white, within an outline that stays.
+constexpr int kBeatLine = 3;
+Rect beatCircle(int which);
+Rect beatInside(int which);
+
 // Send screen: everything except Stop works like the Morse button.
 bool inKeyArea(const morse::View &, int x, int y);
 

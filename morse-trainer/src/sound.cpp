@@ -106,6 +106,13 @@ void listenToKey(int wpm) {
 
 void setTouchKey(bool down) { touchKey = down; }
 
+bool awaitingKey() {
+    portENTER_CRITICAL(&lock);
+    const bool waiting = keyOn && !patternOn;
+    portEXIT_CRITICAL(&lock);
+    return waiting;
+}
+
 bool keyDown() {
     portENTER_CRITICAL(&lock);
     const bool down = keyOn && key.down();

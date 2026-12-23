@@ -100,6 +100,13 @@ morse::Tap hit(const View &v, int x, int y) {
     return tap;
 }
 
+Rect beatCircle(int which) { return {which ? 494 : 406, 416, 60, 60}; }
+
+Rect beatInside(int which) {
+    const Rect r = beatCircle(which);
+    return {r.x + kBeatLine, r.y + kBeatLine, r.w - 2 * kBeatLine, r.h - 2 * kBeatLine};
+}
+
 bool inKeyArea(const View &v, int x, int y) {
     return v.screen == Screen::Send && hit(v, x, y).action == Action::None;
  }

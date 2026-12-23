@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "disc.h"
 #include "epd_driver.h"
 #include "fonts/letter110.h"
 #include "fonts/text13.h"
@@ -65,9 +66,7 @@ void frame(uint8_t *fb, const Rect &r, int thickness, uint8_t level) {
 // A horizontal bar with round ends; as wide as it is high it's a disc.
 void pill(uint8_t *fb, int x, int y, int w, int h, uint8_t level) {
     for (int row = 0; row < h; row++) {
-        const int d = 2 * row + 1 - h; // twice the distance to the middle row
-        int inset = 0;
-        while ((h - 2 * inset) * (h - 2 * inset) + d * d > h * h) inset++;
+        const int inset = discInset(h, row);
         epd_fill_rect(x + inset, y + row, w - 2 * inset, 1, c8(level), fb);
     }
 }
@@ -257,6 +256,12 @@ void drawSend(uint8_t *fb, const View &v) {
         text(fb, kBig, x, kBaseline, s, current ? kBlack : kLight);
         if (v.word && current) epd_fill_rect(x, kBaseline + 24, w, 8, c8(kBlack), fb);
         x += w + kGap;
+    }
+    // The metronome at rest: left black, right only an outline.
+    for (int i = 0; i < 2; i++) {
+        const Rect r = beatCircle(i), in = beatInside(i);
+        pill(fb, r.x, r.y, r.w, r.h, kBlack);
+        if (i == 1) pill(fb, in.x, in.y, in.w, in.h, kWhite);
     }
 }
 
