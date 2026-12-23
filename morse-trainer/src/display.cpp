@@ -4,7 +4,6 @@
 #include <string.h>
 
 #include "changes.h"
-#include "disc.h"
 #include "ed047tc1.h"
 #include "epd_driver.h"
 #include "i2s_data_bus.h"
@@ -34,31 +33,28 @@ void push(uint8_t *picture, const morse::Changes &c, DrawMode_t mode) {
     epd_draw_image({0, c.top, EPD_WIDTH, c.rows}, picture + c.top * (EPD_WIDTH / 2), mode);
 }
 
-// The circles that swapDiscs() changed behind `current`'s back.
-Disc swapped[2];
+// The bars that swapBars() changed behind `current`'s back.
+Bar swapped[2];
 bool swapping = false;
 
 constexpr size_t kLineBytes = EPD_WIDTH / 4;
-constexpr int kMaxDiscRows = 64;
-constexpr int kSwapFrames = 5, kSwapRowTime = 500; // time in 0.1 us, like epd_clear()
+constexpr int kSwapFrames = 8, kSwapRowTime = 500; // time in 0.1 us, like epd_clear()
 
-// Adds row `y` of a circle to what goes to the panel: 2 bits per pixel, 1 = darker,
+// Adds a bar to one row of what goes to the panel: 2 bits per pixel, 1 = darker,
 // 2 = lighter, 0 = leave alone, with the halves of every 4 bytes swapped.
-void addDiscRow(uint8_t *line, const Disc &d, int y, uint8_t direction) {
-    if (y < d.y || y >= d.y + d.size) return;
-    const int inset = discInset(d.size, y - d.y);
-    for (int x = d.x + inset; x < d.x + d.size - inset; x++) line[(x / 4) ^ 2] |= (uint8_t)(direction << (2 * (x % 4)));
+void addBar(uint8_t *line, const Bar &b, uint8_t direction) {
+    for (int x = b.x; x < b.x + b.w; x++) line[(x / 4) ^ 2] |= (uint8_t)(direction << (2 * (x % 4)));
 }
 
-// Ends the metronome: normal power again, and everything in the circles counts
+// Ends the metronome: normal power again, and everything in the bars counts
 // as changed, so that show() draws it properly.
 void settle() {
     if (!swapping) return;
     swapping = false;
     rest();
-    for (const Disc &d : swapped)
-        for (int y = d.y; y < d.y + d.size; y++)
-            for (int i = d.x / 2; i <= (d.x + d.size - 1) / 2; i++) current[y * (EPD_WIDTH / 2) + i] ^= 0xFF;
+    for (const Bar &b : swapped)
+        for (int y = b.y; y < b.y + b.h; y++)
+            for (int i = b.x / 2; i <= (b.x + b.w - 1) / 2; i++) current[y * (EPD_WIDTH / 2) + i] ^= 0xFF;
 }
 
 } // namespace
@@ -95,7 +91,7 @@ void show(bool all) {
     known = true;
 }
 
-void swapDiscs(const Disc &toBlack, const Disc &toWhite) {
+void swapBars(const Bar &toBlack, const Bar &toWhite) {
     if (!swapping) {
         // Stays on until settle(): switching it for every beat would also
         // interrupt the power of the buzzer and the button.
@@ -104,15 +100,10 @@ void swapDiscs(const Disc &toBlack, const Disc &toWhite) {
     }
     swapped[0] = toBlack;
     swapped[1] = toWhite;
-    const int top = min(toBlack.y, toWhite.y);
-    const int bottom = max(toBlack.y + toBlack.size, toWhite.y + toWhite.size);
-    static uint8_t lines[kMaxDiscRows][kLineBytes];
-    if (bottom - top > kMaxDiscRows) return;
-    memset(lines, 0, sizeof lines);
-    for (int y = top; y < bottom; y++) {
-        addDiscRow(lines[y - top], toBlack, y, 1);
-        addDiscRow(lines[y - top], toWhite, y, 2);
-    }
+    const int top = toBlack.y, bottom = top + toBlack.h;
+    uint8_t line[kLineBytes] = {}; // every row is the same
+    addBar(line, toBlack, 1);
+    addBar(line, toWhite, 2);
     for (int frame = 0; frame < kSwapFrames; frame++) {
         epd_start_frame();
         // Every row is sent while the one before it is being written, so the last
@@ -126,7 +117,7 @@ void swapDiscs(const Disc &toBlack, const Disc &toWhite) {
                 continue;
             }
             while (i2s_is_busy()) {} // there's one buffer: wait until it has been sent
-            if (active) memcpy(epd_get_current_buffer(), lines[y - top], kLineBytes);
+            if (active) memcpy(epd_get_current_buffer(), line, kLineBytes);
             else memset(epd_get_current_buffer(), 0, kLineBytes);
             epd_output_row(y > top && y <= bottom ? kSwapRowTime : 10);
         }

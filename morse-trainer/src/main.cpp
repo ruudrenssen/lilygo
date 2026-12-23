@@ -42,8 +42,8 @@ void draw(bool all) {
     display::show(all);
 }
 
-// The metronome on the Send screen: the circles swap once per beat, and a beat is
-// as long as a dot. A dash is three of them.
+// The metronome on the Send screen: the dash jumps once per beat, and a beat is as
+// long as a dot. A Morse dash is three of them.
 void beat() {
     static bool running = false, right = false;
     static uint32_t nextMs = 0;
@@ -62,8 +62,8 @@ void beat() {
     nextMs += length;
     if ((int32_t)(now - nextMs) >= 0) nextMs = now + length; // fell behind
     right = !right;
-    const ui::Rect on = ui::beatInside(right), off = ui::beatInside(!right);
-    display::swapDiscs({on.x, on.y, on.w}, {off.x, off.y, off.w});
+    const ui::Rect on = ui::beatDash(right), off = ui::beatDash(!right);
+    display::swapBars({on.x, on.y, on.w, on.h}, {off.x, off.y, off.w, off.h});
 }
 
 void deepSleep() {

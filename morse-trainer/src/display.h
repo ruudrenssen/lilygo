@@ -16,14 +16,13 @@ uint8_t *canvas();
 // Always done for the first picture.
 void show(bool all);
 
-// A circle that fills the square at (x, y).
-struct Disc {
-    int x, y, size;
+struct Bar {
+    int x, y, w, h;
 };
 
-// Makes one circle black and the other white in about 30 ms, for the metronome.
-// Less crisp than show(). The next show() draws these circles afresh.
-void swapDiscs(const Disc &toBlack, const Disc &toWhite);
+// Makes one bar black and another on the same rows white in about 30 ms, for
+// the metronome. Less crisp than show(). The next show() draws them afresh.
+void swapBars(const Bar &toBlack, const Bar &toWhite);
 
 // Volts at the battery; about 0 without one.
 float readBatteryVolts();

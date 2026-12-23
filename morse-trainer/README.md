@@ -11,8 +11,8 @@ pick it on the screen, or see a letter and tap it yourself.
   letters. Send also has short words here.
 - **Listen:** 20 letters. With 18 or more right you get a new one.
 - **Send:** 20 letters or words, tapped on the button or anywhere on the
-  screen except Stop, so it also works without the button. Two circles beat
-  like a metronome: a dot is one beat, a dash is three. Shows your score, never holds you back.
+  screen except Stop, so it also works without the button. A small dash jumps
+  left and right like a metronome: a dot is one beat, a dash is three. Shows your score, never holds you back.
 - Each method keeps its own progress, also without power.
 - After 5 minutes it goes to sleep. SENSOP_VN wakes it.
 
