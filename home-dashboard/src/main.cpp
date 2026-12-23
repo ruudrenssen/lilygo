@@ -1,4 +1,5 @@
-// Home dashboard for the LilyGo T5 4.7" e-paper (ESP32-S3).
+// Home dashboard for the LilyGo T5 4.7" e-paper V2.3 and the T5 E-Paper S3 Pro
+// (ESP32-S3). What differs between them is in board_t5_v23.cpp and board_t5_pro.cpp.
 //
 // Shows upcoming waste pickups (RD4), today's weather (Open-Meteo), the
 // electricity price for the next 16 hours (dynamisch-tarief.nl), whether the
@@ -8,18 +9,15 @@
 // connects, fetches what's due, redraws the whole screen and goes back to deep
 // sleep until one minute past the next quarter (REFRESH_MINUTES). Prices and the
 // internet lines are fetched every wake, the weather hourly, the waste calendar
-// once a day. The button labelled SENSOP_VN (IO21) wakes the board and fetches
-// everything. The last good data is kept in RTC memory (see sleep_state.h).
+// once a day. The button (SENSOP_VN on the V2.3, BOOT on the Pro) wakes the board
+// and fetches everything. The last good data is kept in RTC memory (see sleep_state.h).
 
 #ifndef BOARD_HAS_PSRAM
-#error "This firmware needs PSRAM (OPI). Build with the t5-s3 env in platformio.ini."
+#error "This firmware needs PSRAM (OPI). Build with the t5-s3 or t5-pro env in platformio.ini."
 #endif
 
 #include <Arduino.h>
-#include <TouchDrvGT911.hpp>
 #include <WiFi.h>
-#include <Wire.h>
-#include <driver/gpio.h>
 #include <driver/rtc_io.h>
 #include <esp_sleep.h>
 #include <esp_sntp.h>
@@ -27,6 +25,7 @@
 #include <time.h>
 
 #include "battery.h"
+#include "board.h"
 #include "config.h"
 #include "epd_driver.h"
 #include "home_model.h"
@@ -34,7 +33,6 @@
 #include "schedule.h"
 #include "sleep_state.h"
 #include "ui.h"
-#include "utilities.h"
 
 // TLS needs more stack than the default 8 KB loop task.
 SET_LOOP_TASK_STACK_SIZE(16 * 1024);
@@ -104,31 +102,11 @@ bool connectWifi() {
     return true;
 }
 
-// ------------------------------------------------------------ battery
-
-// Volts at the battery. The divider (100k/100k on BATT_PIN) is only powered
-// while the panel is on. Reads about 0 without a battery.
-float readBatteryVolts() {
-    epd_poweron();
-    delay(10);
-    uint32_t mv = 0;
-    for (int i = 0; i < 8; i++) mv += analogReadMilliVolts(BATT_PIN);
-    epd_poweroff();
-    return mv / 8 * 2 / 1000.0f;
-}
-
 // ------------------------------------------------------------ drawing
-
-void push() {
-    epd_poweron();
-    epd_clear();
-    epd_draw_grayscale_image(epd_full_screen(), framebuffer);
-    epd_poweroff();
-}
 
 void showMessage(const char *title, const char *detail) {
     ui::renderMessage(framebuffer, title, detail);
-    push();
+    board::show(framebuffer);
 }
 
 void redraw(const LocalNow &n, const BatteryView &battery) {
@@ -149,37 +127,8 @@ void redraw(const LocalNow &n, const BatteryView &battery) {
     d.wan2Name = WAN2_NAME;
     d.battery = battery;
     ui::renderHome(framebuffer, d);
-    push();
+    board::show(framebuffer);
     Serial.printf("[screen] redrawn at %s\n", d.updated);
-}
-
-// ------------------------------------------------------------ touch
-
-// Touch isn't used any more (it can't wake the board from deep sleep), but the
-// GT911 is told to sleep so it doesn't drain the battery. Its interrupt line
-// (IO47) is held low through deep sleep to keep it asleep.
-void sleepTouch() {
-    gpio_hold_dis((gpio_num_t)TOUCH_INT);
-    Wire.begin(BOARD_SDA, BOARD_SCL);
-    pinMode(TOUCH_INT, OUTPUT);
-    digitalWrite(TOUCH_INT, HIGH); // wakes it if it was asleep
-    delay(50);
-    // The reset pin is hard-wired, so the address can't be chosen: probe both.
-    uint8_t addr = 0;
-    for (uint8_t a : {0x14, 0x5D}) {
-        Wire.beginTransmission(a);
-        if (Wire.endTransmission() == 0) addr = a;
-    }
-    TouchDrvGT911 touch;
-    touch.setPins(-1, TOUCH_INT);
-    if (addr && touch.begin(Wire, addr, BOARD_SDA, BOARD_SCL)) {
-        touch.sleep(); // drives IO47 low and sends the sleep command
-    } else {
-        Serial.println("[touch] GT911 not found");
-        digitalWrite(TOUCH_INT, LOW); // at least don't leave its interrupt line high
-    }
-    gpio_hold_en((gpio_num_t)TOUCH_INT);
-    gpio_deep_sleep_hold_en();
 }
 
 // ------------------------------------------------------------ saved state
@@ -196,11 +145,12 @@ bool restoreState() {
 
     WiFi.disconnect(true);
     WiFi.mode(WIFI_OFF);
+    board::beforeSleep();
     // A button still held from the wake would wake the board straight away.
-    for (uint32_t t = millis(); digitalRead(BUTTON_1) == LOW && millis() - t < 5000;) delay(10);
-    rtc_gpio_pullup_en((gpio_num_t)BUTTON_1);
-    rtc_gpio_pulldown_dis((gpio_num_t)BUTTON_1);
-    esp_sleep_enable_ext0_wakeup((gpio_num_t)BUTTON_1, 0);
+    for (uint32_t t = millis(); digitalRead(board::kButton) == LOW && millis() - t < 5000;) delay(10);
+    rtc_gpio_pullup_en(board::kButton);
+    rtc_gpio_pulldown_dis(board::kButton);
+    esp_sleep_enable_ext0_wakeup(board::kButton, 0);
     if (timer) {
         esp_sleep_enable_timer_wakeup((uint64_t)seconds * 1000000ULL);
         Serial.printf("[sleep] %lld s\n", (long long)seconds);
@@ -232,9 +182,7 @@ void setup() {
         Serial.println("framebuffer allocation failed");
         sleepNow(REFRESH_MINUTES * 60, true);
     }
-    epd_init();
-    pinMode(BUTTON_1, INPUT_PULLUP);
-    sleepTouch(); // first, so no path leaves the touch chip awake
+    board::begin();
 
     if (esp_reset_reason() == ESP_RST_BROWNOUT) {
         // The cell couldn't carry the WiFi load: rest one interval without WiFi
@@ -243,12 +191,11 @@ void setup() {
         sleepNow(REFRESH_MINUTES * 60, true);
     }
 
-    pushReading(st.battery, readBatteryVolts());
-    const BatteryView battery = batteryView(st.battery, st.shownBattery);
+    const BatteryView battery = board::readBattery(st.battery, st.shownBattery);
     Serial.printf("[batterij] %.2f V, %d%%, state %d\n", st.battery.volts[0], battery.percent, (int)battery.state);
     st.shownBattery = battery.state;
     if (battery.state == BatteryState::Empty) {
-        showMessage("Batterij leeg", "Laad op en druk op SENSOP_VN");
+        showMessage("Batterij leeg", board::kEmptyHint);
         sleepNow(0, false);
     }
 

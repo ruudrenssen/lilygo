@@ -60,3 +60,13 @@
 #ifndef NTP_SERVER
 #define NTP_SERVER "pool.ntp.org"
 #endif
+
+// T5 E-Paper S3 Pro only: 1 turns the picture 180 degrees.
+#ifndef SCREEN_UPSIDE_DOWN
+#define SCREEN_UPSIDE_DOWN 0
+#endif
+
+// T5 E-Paper S3 Pro only: the panel's VCOM voltage in millivolts.
+#ifndef PANEL_VCOM_MV
+#define PANEL_VCOM_MV -1600
+#endif
