@@ -29,8 +29,10 @@ pick it on the screen, or see a letter and tap it yourself.
 
 - **Don't plug a Grove cable straight into the board:** its wires are in another
   order than the board's sockets.
-- Which of the two white sockets is P4, and which end is pin 1, comes from
-  LilyGo's drawing and is still to be checked on the board.
+- So move the wires in the plug on the board's end. Seen from the back, with the SD
+  card slot to the right of the two sockets, from left to right:
+  - button, left socket (P5): black, yellow, white, red
+  - buzzer, right socket next to the SD card slot (P4): black, white, yellow, red
 - Never connect the button to IO45. Keep the SD card slot empty: it shares IO16. IO15 (P5, pin 2) can't be used: the board pulls it high,
   which looks like a pressed button.
 
@@ -42,10 +44,10 @@ pio run -e parts-test -t upload && pio device monitor   # follow the screen
 pio run -e t5-s3 -t upload                              # the trainer
 ```
 
-The parts test beeps at five pitches and checks the button, first with the panel's
-high voltage off (how the trainer works) and then with it on. If only the second
-test makes sound, the sockets lose power between screen updates and
-`rest()` in `src/display.cpp` has to change.
+The parts test beeps at five pitches and then checks the button.
+
+The sockets only have power while the panel does, so the trainer keeps the panel's
+power on until it goes to sleep. That uses more battery while it's awake.
 
 If the board doesn't show up as a USB port: hold STR_100, press REST, release STR_100.
 

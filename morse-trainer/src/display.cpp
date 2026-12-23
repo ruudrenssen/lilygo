@@ -21,12 +21,10 @@ uint8_t *erase = nullptr;   // pixels to make white, see changes.h
 uint8_t *fresh = nullptr;   // pixels to draw
 bool known = false;         // `current` matches the panel
 
-// High voltage off, but the board's 3.3 V switch stays on: the sockets with the
-// buzzer and button get their power from it.
-void rest() {
-    epd_poweroff();
-    epd_poweroff_all();
-}
+// Not driving the panel, but the board's 3.3 V switch stays on: the sockets with
+// the buzzer and button get their power from it, and so does the panel's high
+// voltage. epd_poweroff_all() would turn that switch off.
+void rest() { epd_poweroff(); }
 
 // Draws rows of a full-width picture. White pixels in it are left as they are.
 void push(uint8_t *picture, const morse::Changes &c, DrawMode_t mode) {
@@ -93,8 +91,7 @@ void show(bool all) {
 
 void swapBars(const Bar &toBlack, const Bar &toWhite) {
     if (!swapping) {
-        // Stays on until settle(): switching it for every beat would also
-        // interrupt the power of the buzzer and the button.
+        // Stays on until settle(), not switched for every beat.
         epd_poweron();
         swapping = true;
     }
@@ -134,6 +131,9 @@ float readBatteryVolts() {
     return mv / 8 * 2 / 1000.0f;
 }
 
-void off() { epd_poweroff(); }
+void off() {
+    epd_poweroff();
+    epd_poweroff_all();
+}
 
 } // namespace display
