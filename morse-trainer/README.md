@@ -21,7 +21,7 @@ pick it on the screen, or see a letter and tap it yourself.
 
 | Part's wire | Buzzer | Button |
 | --- | --- | --- |
-| yellow | IO48 (socket P4, pin 2) | IO15 (socket P5, pin 2) |
+| yellow | IO48 (socket P4, pin 2) | IO16 (socket P5, pin 3) |
 | red | 3V3 (P4, pin 1) | 3V3 (P5, pin 1) |
 | black | GND (P4, pin 4) | GND (P5, pin 4) |
 | white | not connected | not connected |
@@ -30,7 +30,8 @@ pick it on the screen, or see a letter and tap it yourself.
   order than the board's sockets.
 - Which of the two white sockets is P4, and which end is pin 1, comes from
   LilyGo's drawing and is still to be checked on the board.
-- Never connect the button to IO45. Keep the SD card slot empty: it shares IO15.
+- Never connect the button to IO45. Keep the SD card slot empty: it shares IO16. IO15 (P5, pin 2) can't be used: the board pulls it high,
+  which looks like a pressed button.
 
 ## Test the parts, then flash
 

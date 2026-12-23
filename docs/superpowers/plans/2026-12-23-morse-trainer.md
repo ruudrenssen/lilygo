@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Buzzer signal on IO48, button signal on IO15. Never IO45. The button reads high when pressed.
+- Buzzer signal on IO48, button signal on IO16. Never IO45 (read at start) or IO15 (pulled high on the board). The button reads high when pressed.
 - One unit is 1200 / wpm ms; dash 3 units, gap within a letter 1 unit. A press under 2 units is a dot. Silence of 700 ms or 5 units, whichever is longer, ends the letter. Debounce 10 ms.
 - By sound: 20 wpm, own tapping 10 wpm. Easy first: 5 wpm, 1 faster per 2 new letters, up to 20; own tapping the same up to 10.
 - A session is 20 questions. 18 or more right in Listen adds a letter. Send never holds back or adds.

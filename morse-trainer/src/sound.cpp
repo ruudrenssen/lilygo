@@ -25,13 +25,19 @@ morse::KeyDecoder key;
 
 volatile bool touchKey = false;
 
-bool toneOn = false; // only touched by the timer
+// Only touched by the timer.
+bool toneOn = false;
+bool buttonWorks = false;
 
 uint32_t nowMs() { return (uint32_t)(esp_timer_get_time() / 1000); }
 
 void tick(void *) {
     const uint32_t now = nowMs();
-    const bool pressed = digitalRead(kKeyPin) == HIGH || touchKey;
+    // A button that has read "pressed" ever since the start isn't one: ignore it,
+    // or it would block tapping on the screen too.
+    const bool high = digitalRead(kKeyPin) == HIGH;
+    if (!high) buttonWorks = true;
+    const bool pressed = (high && buttonWorks) || touchKey;
     bool tone = false;
     portENTER_CRITICAL(&lock);
     if (patternOn) {

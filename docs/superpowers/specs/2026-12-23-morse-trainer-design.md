@@ -100,7 +100,7 @@ wire order differs. The joints are plug-in jumper cables, no soldering.
 
 | Part's wire | Buzzer goes to | Button goes to |
 | --- | --- | --- |
-| yellow (message) | IO48, socket P4 pin 2 | IO15, socket P5 pin 2 |
+| yellow (message) | IO48, socket P4 pin 2 | IO16, socket P5 pin 3 |
 | red (power) | 3V3, P4 pin 1 | 3V3, P5 pin 1 |
 | black (return) | GND, P4 pin 4 | GND, P5 pin 4 |
 | white | not connected | not connected |
@@ -109,7 +109,8 @@ wire order differs. The joints are plug-in jumper cables, no soldering.
   must be confirmed on the board before anything is powered.
 - The button must not go on IO45: that pin is read while the board starts, and a
   pressed button could stop it from starting.
-- IO15 is shared with the SD card slot, so the slot stays empty.
+- IO16 is shared with the SD card slot, so the slot stays empty. Not IO15 next to it: the
+  board has a 10k resistor to 3.3 V there, which reads as a button that is always pressed.
 - The sockets only have power while the board's 3.3 V switch for the screen is on.
 
 ### First step: a parts test
