@@ -1,7 +1,15 @@
 # Home dashboard
 
-A screen for the house on the LilyGo T5 4.7" e-paper board (ESP32-S3), in
-Dutch. It runs on a LiPo battery (3.7 V, 2000 mAh) and sleeps between updates.
+A screen for the house on a LilyGo 4.7" e-paper board (ESP32-S3), in Dutch.
+It runs on a LiPo battery and sleeps between updates. Two boards are supported,
+each with its own build, because their pins differ:
+
+| Board | Build | Refresh button |
+| --- | --- | --- |
+| T5 4.7" V2.3, without a case | `t5-s3` | SENSOP_VN |
+| T5 E-Paper S3 Pro (H752-01), with a case, LoRa and GPS | `t5-pro` | BOOT |
+
+The text below is about the V2.3; [the Pro](#t5-e-paper-s3-pro) lists what differs.
 
 ![Dashboard preview](docs/preview-normal.png)
 
@@ -66,6 +74,20 @@ The other two buttons are REST (restart) and STR_100 (hold while flashing).
   SENSOP_VN; plugging in USB alone doesn't wake it.
 - **Runtime:** estimated at 3 to 4 weeks on 2000 mAh; not measured yet.
 
+## T5 E-Paper S3 Pro
+
+Same picture and same schedule. What differs (`src/board_t5_pro.cpp`):
+
+- **Refresh button:** BOOT. The front light, touch, LoRa and GPS stay off.
+- **Battery icon:** the charger chip can be asked, so charging and full are known
+  at the next update instead of guessed. The "Batterij leeg" screen never shows
+  while USB is plugged in.
+- **Charging** is set to 1 A, like LilyGo's own firmware does for its 1500 mAh battery.
+- **Runtime:** not measured.
+- **Picture upside down?** Set `SCREEN_UPSIDE_DOWN` to 1 in `src/config.h`.
+- **Back to the factory firmware:** it's in LilyGo's
+  [firmware folder](https://github.com/Xinyuan-LilyGO/T5S3-4.7-e-paper-PRO/tree/H752-01/firmware).
+
 Layout and fonts (Roboto, Roboto Condensed) follow Rudy's design of Dec 2026.
 
 ## UniFi API key
@@ -84,14 +106,18 @@ self-signed, so it is not verified.
 ```sh
 cd home-dashboard
 cp src/secrets.example.h src/secrets.h   # then fill in WiFi + UniFi details
-pio run -e t5-s3 -t upload
+pio run -e t5-s3 -t upload               # T5 V2.3, without a case
+pio run -e t5-pro -t upload              # T5 E-Paper S3 Pro, with a case
 pio device monitor                       # optional: watch the log
 ```
+
+Plug in only the board you're flashing.
 
 `src/secrets.h` is git-ignored, and the firmware never logs the key or the WiFi
 password. The board is asleep most of the time, so it may not show up as a USB
 port: press SENSOP_VN just before uploading, or hold STR_100, press REST,
-release STR_100, and try again. The serial log only shows while it is awake.
+release STR_100, and try again. On the Pro, hold BOOT, press RST, release BOOT.
+The serial log only shows while it is awake.
 
 Settings in `src/config.h` (or `-D` build flags): the RD4 address
 (`RD4_POSTCODE`, `RD4_HOUSE_NUMBER`), `WEATHER_LAT`/`WEATHER_LON`/`WEATHER_PLACE`,

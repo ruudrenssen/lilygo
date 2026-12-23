@@ -17,6 +17,12 @@ constexpr Point kTable[] = {
 };
 constexpr int kPoints = sizeof kTable / sizeof kTable[0];
 
+// Stop waking only when the previous wake was also a battery near the cut-off:
+// one sagging reading, or a charger without a battery, must not do it.
+bool emptyConfirmed(const BatteryHistory &h) {
+    return h.count >= 2 && h.volts[1] >= kNoBatteryVolts && h.volts[1] < kEmptyConfirmVolts;
+}
+
 } // namespace
 
 void pushReading(BatteryHistory &h, float volts) {
@@ -43,10 +49,7 @@ BatteryView batteryView(const BatteryHistory &h, BatteryState previous) {
     const int pct = batteryPercent(v0);
     if (v0 < kNoBatteryVolts) return {BatteryState::None, 0};
     if (v0 < kEmptyVolts) {
-        // Stop waking only when the previous wake was also a battery near the cut-off:
-        // one sagging reading, or a charger without a battery, must not do it.
-        const bool confirmed = h.count >= 2 && h.volts[1] >= kNoBatteryVolts && h.volts[1] < kEmptyConfirmVolts;
-        return {confirmed ? BatteryState::Empty : BatteryState::Low, 0};
+        return {emptyConfirmed(h) ? BatteryState::Empty : BatteryState::Low, 0};
     }
     if (h.count >= 2) {
         const float v1 = h.volts[1];
@@ -60,6 +63,27 @@ BatteryView batteryView(const BatteryHistory &h, BatteryState previous) {
         const bool keeps = previous == BatteryState::Charging && v0 > v2;
         if (starts || keeps) return {BatteryState::Charging, pct};
     }
+    if (pct <= kLowPercent) return {BatteryState::Low, pct};
+    return {BatteryState::Level, pct};
+}
+
+Charge bq25896Charge(uint8_t status) {
+    if (!(status & 0x04)) return Charge::NoUsb; // PG_STAT: no usable input power
+    switch (status >> 3 & 3) {                  // CHRG_STAT
+    case 1: // pre-charge
+    case 2: return Charge::Charging;
+    case 3: return Charge::Done;
+    default: return Charge::UsbIdle;
+    }
+}
+
+BatteryView batteryView(const BatteryHistory &h, Charge charge) {
+    const float v0 = h.count ? h.volts[0] : 0;
+    const int pct = batteryPercent(v0);
+    if (v0 < kNoBatteryVolts) return {BatteryState::None, 0};
+    if (charge == Charge::Charging) return {BatteryState::Charging, pct};
+    if (charge == Charge::Done) return {BatteryState::Full, 100};
+    if (v0 < kEmptyVolts && charge == Charge::NoUsb && emptyConfirmed(h)) return {BatteryState::Empty, 0};
     if (pct <= kLowPercent) return {BatteryState::Low, pct};
     return {BatteryState::Level, pct};
 }

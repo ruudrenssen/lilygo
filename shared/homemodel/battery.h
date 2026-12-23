@@ -2,7 +2,8 @@
 //
 // The T5 board's charger (HX6610S) only reports charging/full on two LEDs and
 // the ESP32 can't see whether USB is plugged in, so charging and full are
-// guessed from how the battery voltage moves between wakes.
+// guessed from how the battery voltage moves between wakes. The T5 E-Paper S3 Pro
+// has a charger that does report it (BQ25896), so nothing is guessed there.
 #pragma once
 
 #include <stdint.h>
@@ -38,5 +39,14 @@ struct BatteryView {
 
 // `previous` is the state shown after the last wake.
 BatteryView batteryView(const BatteryHistory &, BatteryState previous);
+
+// For a board whose charger can be asked.
+enum class Charge : uint8_t { NoUsb, UsbIdle, Charging, Done };
+
+// From the BQ25896's status register (0x0B).
+Charge bq25896Charge(uint8_t status);
+
+// Never Empty while USB is plugged in: the board can keep waking then.
+BatteryView batteryView(const BatteryHistory &, Charge);
 
 } // namespace home

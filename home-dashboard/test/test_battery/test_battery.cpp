@@ -109,6 +109,36 @@ static void test_push_reading() {
     TEST_ASSERT_EQUAL_FLOAT(3.2f, h.volts[2]);
 }
 
+// BQ25896 status register: bit 2 = USB power good, bits 3-4 = charge state.
+static void test_bq25896_status() {
+    TEST_ASSERT_EQUAL((int)Charge::NoUsb, (int)bq25896Charge(0x00));
+    TEST_ASSERT_EQUAL((int)Charge::UsbIdle, (int)bq25896Charge(0x04));
+    TEST_ASSERT_EQUAL((int)Charge::Charging, (int)bq25896Charge(0x0C));
+    TEST_ASSERT_EQUAL((int)Charge::Charging, (int)bq25896Charge(0x34)); // fast charge from a USB port
+    TEST_ASSERT_EQUAL((int)Charge::Done, (int)bq25896Charge(0x1C));
+}
+
+static void test_charger_view() {
+    TEST_ASSERT_EQUAL((int)BatteryState::None, (int)batteryView(history(0.0f), Charge::UsbIdle).state);
+    // Known from the first reading, no rise needed.
+    BatteryView v = batteryView(history(3.84f), Charge::Charging);
+    TEST_ASSERT_EQUAL((int)BatteryState::Charging, (int)v.state);
+    TEST_ASSERT_EQUAL(50, v.percent);
+    v = batteryView(history(4.12f), Charge::Done);
+    TEST_ASSERT_EQUAL((int)BatteryState::Full, (int)v.state);
+    TEST_ASSERT_EQUAL(100, v.percent);
+    // Rising or high voltage alone is not charging or full here.
+    TEST_ASSERT_EQUAL((int)BatteryState::Level, (int)batteryView(history(3.90f, 3.87f, 3.84f), Charge::NoUsb).state);
+    TEST_ASSERT_EQUAL((int)BatteryState::Level, (int)batteryView(history(4.18f, 4.18f), Charge::NoUsb).state);
+}
+
+static void test_charger_view_empty() {
+    TEST_ASSERT_EQUAL((int)BatteryState::Low, (int)batteryView(history(3.25f), Charge::NoUsb).state);
+    TEST_ASSERT_EQUAL((int)BatteryState::Empty, (int)batteryView(history(3.25f, 3.30f), Charge::NoUsb).state);
+    TEST_ASSERT_EQUAL((int)BatteryState::Low, (int)batteryView(history(3.25f, 3.30f), Charge::UsbIdle).state);
+    TEST_ASSERT_EQUAL((int)BatteryState::Charging, (int)batteryView(history(3.25f, 3.30f), Charge::Charging).state);
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_percent_table);
@@ -124,5 +154,8 @@ int main() {
     RUN_TEST(test_battery_unplugged_after_charging);
     RUN_TEST(test_battery_noise_does_not_flip);
     RUN_TEST(test_push_reading);
+    RUN_TEST(test_bq25896_status);
+    RUN_TEST(test_charger_view);
+    RUN_TEST(test_charger_view_empty);
     return UNITY_END();
 }
