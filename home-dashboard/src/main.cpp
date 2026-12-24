@@ -42,6 +42,10 @@ SET_LOOP_TASK_STACK_SIZE(16 * 1024);
 // can't live in RTC_DATA_ATTR itself). Checked with savedStateValid().
 RTC_NOINIT_ATTR static uint32_t rtcState[(sizeof(home::SavedState) + 3) / 4];
 
+#if POWER_METER
+RTC_NOINIT_ATTR static power::Meter meter; // checked with power::restore()
+#endif
+
 namespace {
 
 using namespace home;
@@ -104,9 +108,20 @@ bool connectWifi() {
 
 // ------------------------------------------------------------ drawing
 
+// Shows the framebuffer, with the battery measurement on top in the meter build.
+void showScreen() {
+#if POWER_METER
+    const power::Text t = power::describe(meter);
+    for (const char *line : t.line)
+        if (*line) Serial.printf("[meter] %s\n", line);
+    ui::drawNotes(framebuffer, t.line, power::kLines);
+#endif
+    board::show(framebuffer);
+}
+
 void showMessage(const char *title, const char *detail) {
     ui::renderMessage(framebuffer, title, detail);
-    board::show(framebuffer);
+    showScreen();
 }
 
 void redraw(const LocalNow &n, const BatteryView &battery) {
@@ -127,7 +142,7 @@ void redraw(const LocalNow &n, const BatteryView &battery) {
     d.wan2Name = WAN2_NAME;
     d.battery = battery;
     ui::renderHome(framebuffer, d);
-    board::show(framebuffer);
+    showScreen();
     Serial.printf("[screen] redrawn at %s\n", d.updated);
 }
 
@@ -143,11 +158,18 @@ bool restoreState() {
     sealSavedState(st);
     memcpy(rtcState, static_cast<const void *>(&st), sizeof st);
 
+#if POWER_METER
+    const bool wifiOk = WiFi.isConnected();
+#endif
     WiFi.disconnect(true);
     WiFi.mode(WIFI_OFF);
     board::beforeSleep();
     // A button still held from the wake would wake the board straight away.
     for (uint32_t t = millis(); digitalRead(board::kButton) == LOW && millis() - t < 5000;) delay(10);
+#if POWER_METER
+    // As late as possible, so that the whole wake is counted.
+    power::onSleep(meter, board::readPower(), time(nullptr), timeValid(), millis(), wifiOk);
+#endif
     rtc_gpio_pullup_en(board::kButton);
     rtc_gpio_pulldown_dis(board::kButton);
     esp_sleep_enable_ext0_wakeup(board::kButton, 0);
@@ -183,6 +205,10 @@ void setup() {
         sleepNow(REFRESH_MINUTES * 60, true);
     }
     board::begin();
+#if POWER_METER
+    power::restore(meter);
+    power::onWake(meter, board::readPower(), time(nullptr));
+#endif
 
     if (esp_reset_reason() == ESP_RST_BROWNOUT) {
         // The cell couldn't carry the WiFi load: rest one interval without WiFi

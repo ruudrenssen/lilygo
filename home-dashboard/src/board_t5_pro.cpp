@@ -162,6 +162,16 @@ home::BatteryView readBattery(home::BatteryHistory &history, home::BatteryState)
     return home::batteryView(history, home::bq25896Charge(status));
 }
 
+#if POWER_METER
+power::Reading readPower() {
+    uint8_t used[2] = {0, 0}, status = 0;
+    const bool ok = readRegisters(kGauge, 0x22, used, 2) && readRegisters(kCharger, 0x0B, &status, 1);
+    if (!ok) Serial.println("[meter] fuel gauge or charger not found");
+    const bool usb = home::bq25896Charge(status) != home::Charge::NoUsb;
+    return {ok, usb, (uint16_t)(used[0] | used[1] << 8)};
+}
+#endif
+
 void show(const uint8_t *framebuffer) {
     if (!startPanel()) return;
     toFastEpd4bpp(framebuffer, panel.currentBuffer(), kWidth * kHeight / 2, SCREEN_UPSIDE_DOWN);

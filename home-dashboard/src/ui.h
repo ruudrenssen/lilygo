@@ -30,6 +30,9 @@ struct ScreenData {
 
 void renderHome(uint8_t *fb, const ScreenData &);
 
+// Small lines in place of the last agenda row: the battery measurement.
+void drawNotes(uint8_t *fb, const char (*lines)[32], int count);
+
 void renderMessage(uint8_t *fb, const char *title, const char *detail);
 
 } // namespace ui

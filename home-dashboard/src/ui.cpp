@@ -68,6 +68,8 @@ constexpr int kRightX = 346, kBadgeY = 16, kBadgeH = 46;
 constexpr int kBatteryW = 72, kBatteryH = 36, kBatteryX = 944 - 5 - kBatteryW, kBatteryY = kBadgeY + (kBadgeH - kBatteryH) / 2;
 // "bijgewerkt", centred under the month.
 constexpr int kStatusBaseline = 373;
+// Battery measurement (t5-pro-meter build only).
+constexpr int kNotesTop = 420, kNotesBaseline = 440, kNotesPitch = 23;
 
 const char *const kMonths[12] = {"januari", "februari", "maart",     "april",   "mei",      "juni",
                                  "juli",    "augustus", "september", "oktober", "november", "december"};
@@ -380,6 +382,11 @@ void renderHome(uint8_t *fb, const ScreenData &d) {
     drawStatus(fb, d);
     drawBattery(fb, d.battery);
     drawBadge(fb, d); // last: it may cover the date or the weather
+}
+
+void drawNotes(uint8_t *fb, const char (*lines)[32], int count) {
+    epd_fill_rect(0, kNotesTop, kAgendaRight + 1, EPD_HEIGHT - kNotesTop, c8(kWhite), fb);
+    for (int i = 0; i < count; i++) text(fb, kLight, kAgendaX, kNotesBaseline + i * kNotesPitch, lines[i]);
 }
 
 void renderMessage(uint8_t *fb, const char *title, const char *detail) {
