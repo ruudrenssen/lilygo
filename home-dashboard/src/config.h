@@ -61,6 +61,12 @@
 #define NTP_SERVER "pool.ntp.org"
 #endif
 
+// T5 E-Paper S3 Pro only: 1 measures the battery use and shows it at the bottom left
+// (the t5-pro-meter env sets this).
+#ifndef POWER_METER
+#define POWER_METER 0
+#endif
+
 // T5 E-Paper S3 Pro only: 1 turns the picture 180 degrees.
 #ifndef SCREEN_UPSIDE_DOWN
 #define SCREEN_UPSIDE_DOWN 0

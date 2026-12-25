@@ -84,9 +84,31 @@ Same picture and same schedule. What differs (`src/board_t5_pro.cpp`):
   while USB is plugged in.
 - **Charging** is set to 1 A, like LilyGo's own firmware does for its 1500 mAh battery.
 - **Runtime:** not measured.
+- **What drains the battery?** Flash the `t5-pro-meter` version, see below.
 - **Picture upside down?** Set `SCREEN_UPSIDE_DOWN` to 1 in `src/config.h`.
 - **Back to the factory firmware:** it's in LilyGo's
   [firmware folder](https://github.com/Xinyuan-LilyGO/T5S3-4.7-e-paper-PRO/tree/H752-01/firmware).
+
+### Measuring the battery use
+
+`pio run -e t5-pro-meter -t upload` flashes the same dashboard with a measurement
+in place of the last agenda row:
+
+![Measurement at the bottom left](docs/preview-meter.png)
+
+| Line | Meaning |
+|---|---|
+| `Meting: 27,5 uur` | how long it has been measuring |
+| `slaap 24mAh 0,9mA` | used while asleep, in total and on average; LilyGo measured 0.87 mA |
+| `108 updates 65 mAh` | how often it woke, and what those updates used together |
+| `gem. 18 s, max 41 s` | the average and the longest update |
+| `wifi weg 0, crash 0` | updates without WiFi, and updates that never finished |
+
+(The numbers in the picture are made up.) It starts when the board first goes to
+sleep without a USB cable, and stops when you plug one in ("Meting klaar"); the
+totals stay until the next measurement. Give it a few hours: every step is rounded
+to whole mAh, and the battery chip may miss part of a very small sleep current. A
+large leak shows clearly. Flash `t5-pro` to go back.
 
 Layout and fonts (Roboto, Roboto Condensed) follow Rudy's design of Dec 2026.
 
