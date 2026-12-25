@@ -37,9 +37,9 @@ ui::Extras extras;
 bool keyFinger = false; // a finger is on the Send screen, outside Stop
 uint32_t lastActivityMs = 0, lastBatteryMs = 0;
 
-void draw(bool all) {
+void draw() {
     ui::render(display::canvas(), trainer->view(), extras);
-    display::show(all);
+    display::show(false);
 }
 
 // The metronome on the Send screen: the dash jumps once per beat, and a beat is as
@@ -81,11 +81,9 @@ void deepSleep() {
 
 void goToSleep() {
     sound::stop();
-    trainer->goHome();
-    trainer->take();
     store::save(progress);
-    extras.asleep = true;
-    draw(true);
+    ui::renderAsleep(display::canvas());
+    display::show(true);
     deepSleep();
 }
 
@@ -116,7 +114,7 @@ void carryOut(const morse::Effects &e) {
         const morse::Screen s = trainer->view().screen;
         if (s != shown && (s == morse::Screen::Start || s == morse::Screen::Result)) checkBattery();
         shown = s;
-        draw(false);
+        draw();
         touch_input::flush();
     }
     if (e.play) sound::play(morse::patternFor(e.play, e.wpm), e.redraw ? kPauseBeforeLetterMs : 0);
