@@ -52,9 +52,8 @@ int main(int argc, char **argv) {
     extras.battery = {home::BatteryState::Charging, 40};
     draw("start-all-letters", v);
     extras.battery = {home::BatteryState::Level, 85};
-    extras.asleep = true;
-    draw("start-asleep", viewOf(Screen::Start, 3));
-    extras.asleep = false;
+    ui::renderAsleep(fb.data());
+    save("asleep");
 
     v = viewOf(Screen::Intro, 3);
     v.letter = 'U';

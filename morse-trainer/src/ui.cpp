@@ -177,12 +177,8 @@ void drawStart(uint8_t *fb, const View &v, const Extras &x) {
     snprintf(line, sizeof line, text::kCount, v.unlocked, kLetters);
     textRight(fb, kBody, kRight, 212, line);
     drawLetters(fb, v);
-    if (x.asleep) {
-        text(fb, kBold, kLeft, 500, text::kWake);
-    } else {
-        snprintf(line, sizeof line, text::kSpeed, listenWpm(v.method, v.unlocked));
-        text(fb, kNote, kLeft, 500, line);
-    }
+    snprintf(line, sizeof line, text::kSpeed, listenWpm(v.method, v.unlocked));
+    text(fb, kNote, kLeft, 500, line);
 }
 
 void drawIntro(uint8_t *fb, const View &v) {
@@ -317,6 +313,15 @@ void renderMessage(uint8_t *fb, const char *title, const char *detail) {
     memset(fb, 0xFF, EPD_WIDTH * EPD_HEIGHT / 2);
     textCenter(fb, kHeading, kCenter, 260, title);
     textCenter(fb, kBody, kCenter, 320, detail);
+}
+
+// Nothing on it looks like a button: touch doesn't work while the board sleeps.
+void renderAsleep(uint8_t *fb) {
+    memset(fb, 0xFF, EPD_WIDTH * EPD_HEIGHT / 2);
+    pill(fb, kCenter - 80, 90, 160, 160, kBlack); // a moon: a disc with a bite out of it
+    pill(fb, kCenter - 32, 78, 136, 136, kWhite);
+    textCenter(fb, kHeading, kCenter, 350, text::kAsleep);
+    textCenter(fb, kBody, kCenter, 410, text::kWake);
 }
 
 } // namespace ui

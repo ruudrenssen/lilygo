@@ -14,7 +14,8 @@ pick it on the screen, or see a letter and tap it yourself.
   screen except Stop, so it also works without the button. A small dash jumps
   left and right like a metronome: a dot is one beat, a dash is three. Shows your score, never holds you back.
 - Each method keeps its own progress, also without power.
-- After 5 minutes it goes to sleep. SENSOP_VN wakes it.
+- After 5 minutes without a tap it goes to sleep and shows a moon and "Sleeping".
+  Touch doesn't work then. SENSOP_VN wakes it.
 
 ## Wiring
 

@@ -84,7 +84,7 @@ public:
 
     void tap(Tap);
     void sent(const char *code); // a letter from the button: dots and dashes, or "?"
-    void goHome();               // back to the start screen from anywhere, before sleeping
+    void goHome();               // back to the start screen from anywhere
 
     const View &view() const { return view_; }
     Effects take();

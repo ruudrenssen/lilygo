@@ -12,10 +12,10 @@ namespace ui {
 
 struct Extras {
     home::BatteryView battery = {home::BatteryState::None, 0};
-    bool asleep = false; // start screen: says how to wake the board
 };
 
 void render(uint8_t *fb, const morse::View &, const Extras &);
+void renderAsleep(uint8_t *fb);
 void renderMessage(uint8_t *fb, const char *title, const char *detail);
 
 } // namespace ui

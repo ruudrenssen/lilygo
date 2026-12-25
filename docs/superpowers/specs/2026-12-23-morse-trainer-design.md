@@ -94,8 +94,9 @@ Pitch (400 to 1000 Hz, starts at 600) with a test beep, "add a letter now", and
 ### Switching off
 
 After 5 minutes without a tap it saves and goes to sleep. The button SENSOP_VN
-on the board wakes it. The screen keeps showing the start screen with
-"Press SENSOP_VN to start". Progress survives sleep and an empty battery.
+on the board wakes it. The screen shows a moon, "Sleeping" and "Press SENSOP_VN to
+wake me up", without buttons (Rudy, 25 Dec: the start screen looked like it still
+worked). Progress survives sleep and an empty battery.
 
 ## The hardware
 

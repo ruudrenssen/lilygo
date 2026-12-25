@@ -12,7 +12,8 @@ constexpr char kSpeed[] = "Letters play at %d words a minute";
 constexpr char kListen[] = "LISTEN";
 constexpr char kSend[] = "SEND";
 constexpr char kSettings[] = "Settings";
-constexpr char kWake[] = "Press SENSOP_VN to start";
+constexpr char kAsleep[] = "Sleeping";
+constexpr char kWake[] = "Press SENSOP_VN to wake me up";
 
 constexpr char kNewLetter[] = "New letter";
 constexpr char kPlay[] = "Play again";
